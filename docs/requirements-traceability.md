@@ -7,7 +7,11 @@
 > Last updated: 2026-12-04 (Phase 1 files written; **not yet run, because Docker isn't installed**). No requirement is complete yet.
 >
 > **Phase 1 (isolated lab):** `docker-compose.yml`, the images, `nginx/`, `scripts/lab-up.sh`, `scripts/lab-down.sh` and `tests/network/test-isolation.sh` (TC-24) are BUILT.
-> The gate is **open** until TC-24 has been run and passes.
+> TC-24 ran on 2026-12-04 and passed: 43 pass, 0 fail, 0 warn. Phase 1 gate **passed**.
+>
+> **Phase 2 (PKI):** profiles, ceremony scripts, issuance policy checker, certificate policy and key-management draft are BUILT.
+> Pre-ceremony tests passed: TC-26 (30/30), TC-27 (12/12), TC-20 (6/6). **Gate open** until the students run the key ceremony
+> and TC-23 + TC-25 pass.
 
 ## 1. Core requirements R1–R18
 
@@ -16,12 +20,12 @@
 | R1 | System description, architecture and data-flow diagrams (real and lab), asset list | Every trust boundary, key and cert shown; ≥15 assets (A1) | `docs/architecture/*.md`, `docs/asset-inventory.md` | — (documentation) | 0, 8 | IN PROGRESS: diagrams drafted; A1 pending |
 | R2 | Stakeholders, needs, conflicts | ≥8 groups, ≥3 conflicts with handling (A2) | `docs/stakeholder-register.md` | — | 8 | PLANNED |
 | R3 | Threat model: STRIDE, 2 attack trees, mandatory threats a/b/c plus one more | Each threat has L, I, risk, control (A3) | `docs/threat-model.md` | Every threat links to ≥1 TC | 8 (draft earlier) | PLANNED |
-| R4 | Offline root + online issuing CA; certificate policy ≤3 pages | Chain validates; branch cert rejected as server cert; choices explained | `pki/profiles/*.cnf`, `pki/scripts/*`, `docs/certificate-policy.md`, `docker-compose.yml` (root-ca, issuing-ca) | TC-01, TC-02, TC-04, TC-05, TC-23 | 2 | PLANNED |
+| R4 | Offline root + online issuing CA; certificate policy ≤3 pages | Chain validates; branch cert rejected as server cert; choices explained | `pki/profiles/*.cnf`, `pki/scripts/*`, `docs/certificate-policy.md`, `docker-compose.yml` (root-ca, issuing-ca) | TC-01, TC-02, TC-04, TC-05, TC-23, TC-25, TC-26, TC-27 | 2 | BUILT: TC-26/27 pass; ceremony + TC-23/25 pending |
 | R5 | TLS: prefer 1.3, 1.2 strong only, no ≤1.1, full chain, HSTS, HTTP→HTTPS, old-PC decision | TLS scan shows nothing below policy; old version and weak suite refused | `nginx/nginx.conf`, `nginx/conf.d/*`, `docs/tls-policy.md` | TC-01, TC-03, TC-09, TC-10, TC-17, TC-18 | 3 | PLANNED |
 | R6 | Client cert from each branch device for uploads | Missing, untrusted, expired, revoked and wrong-type refused, logged, nothing stored | `nginx/conf.d/upload.conf`, `services/upload-api/`, `branch-client/` | TC-06, TC-07, TC-08, TC-11, TC-16, TC-19 | 4 | PLANNED |
 | R7 | CRL and/or OCSP; renewal and revocation procedures; expiry warnings; fail-open vs fail-closed decision | Revoked cert rejected within stated time; expiry warning appears; choice justified | `pki/scripts/revoke-cert.sh`, `generate-crl.sh`, `check-expiry.sh`, `docs/renewal-and-revocation.md` | TC-08, TC-11, TC-12, TC-21 | 5 | PLANNED |
 | R8 | PDF report signing; doctor verification steps; timestamping considered; per-pathologist vs org cert justified | Genuine verifies; edited fails; revoked signer flagged; non-technical tester can follow steps | `services/pdf-signing/`, `docs/doctor-verification-guide.md` | TC-13, TC-14, TC-22 | 6 | PLANNED |
-| R9 | Key lifecycle for every key type | Key table complete; compromise covers revoke, reissue, notify; no private key in repo, chat or AI tool | `docs/key-management.md`, `.gitignore`, secret-scan script | TC-20, TC-23 | 2, 8 | IN PROGRESS: `.gitignore` drafted |
+| R9 | Key lifecycle for every key type | Key table complete; compromise covers revoke, reissue, notify; no private key in repo, chat or AI tool | `docs/key-management.md`, `.gitignore`, `scripts/secret-scan.sh` | TC-20, TC-23, TC-27 | 2, 8 | IN PROGRESS: key table drafted; TC-20 passed |
 | R10 | Compare with ≥5 standards or guides | ≥3 gaps or conflicts resolved (A5) | `docs/standards-gap-analysis.md` | — | 8 | PLANNED |
 | R11 | ≥3 trade-offs | Each has options, choice, reason, remaining risk, linked test (A4) | `docs/design-decisions.md` | Linked per decision (e.g. TC-09, TC-11, TC-21) | 0 (proposals), 8 | IN PROGRESS: proposals awaiting approval |
 | R12 | Tests and 5–8 min recorded demo | ≥13 tests across all categories, with results and evidence (A7) | `docs/test-plan.md`, `tests/**`, `scripts/run-tests.sh`, `docs/demo-script.md`, `evidence/` | All TC | 3–7 | PLANNED |
@@ -67,7 +71,7 @@ Course minimum per category (course spec §7) → planned coverage:
 
 | Must have a test (course spec §7) | Covered by |
 |---|---|
-| R4 | TC-01, TC-02, TC-04, TC-05, TC-23 |
+| R4 | TC-01, TC-02, TC-04, TC-05, TC-23, TC-25, TC-26, TC-27 |
 | R5 | TC-03, TC-09, TC-10, TC-17, TC-18 |
 | R6 | TC-06, TC-07, TC-08, TC-11, TC-16, TC-19 |
 | R7 | TC-11, TC-12, TC-21 |

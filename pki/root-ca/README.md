@@ -1,6 +1,6 @@
 # Offline root CA
 
-**Status: not created yet (Phase 2).**
+**Status: Phase 2 scripts built and rehearsed (TC-27); the real root is created by the students' key ceremony ([runbook](../../docs/ceremonies/ca-key-ceremony.md)).**
 
 - Runs in the `root-ca` container with `network_mode: none` (no network interface) under the Compose profile `ceremony`.
   It isn't started by `docker compose up`.

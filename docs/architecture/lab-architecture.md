@@ -1,7 +1,7 @@
 # Lab architecture (proposed, pending approval of Phase 1)
 
-> Status: **Phase 1 topology written** (`docker-compose.yml`) but **not yet run or tested** (TC-24 pending, because Docker isn't installed).
-> PKI, TLS, mTLS and signing (Phases 2–6) are still design only.
+> Status: **Phase 1 topology built and verified**: TC-24 ran on 2026-12-04 with 43/43 ISO checks passing.
+> Phase 2: CA scripts built and rehearsed; the real CA waits for the student key ceremony. TLS, mTLS and signing (Phases 3–6) are still design only.
 >
 > **Phase 1 change from the Phase 0 draft:** the single "app" container is split into **`portal-app`** (patient and doctor portal)
 > and **`upload-app`** (branch upload API). A flaw in one placeholder app can't touch the other's data, and the mTLS

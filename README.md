@@ -2,7 +2,8 @@
 
 CSE487 Cyber Security, Ethics and Law (Fall 2026), East West University. Mini Project, Track 2.
 
-> **Current status: Phase 1 (isolated lab), files written but not yet run.** There is no CA, no certificates, and no tests have been run.
+> **Current status: Phase 2 (PKI).** The isolated lab is running and verified (TC-24). The CA scripts are built and rehearsed;
+> **the real CA does not exist until the students run the [key ceremony](docs/ceremonies/ca-key-ceremony.md).**
 > See [docs/requirements-traceability.md](docs/requirements-traceability.md) for live status and [docs/test-plan.md](docs/test-plan.md) for test results.
 
 ## 1. Overview and scope
@@ -69,7 +70,18 @@ bash scripts/lab-down.sh          # or: docker compose --profile ceremony down
 This removes containers and networks but **keeps all volumes** (CA keys, database, certificates, uploads, logs).
 **Never add `-v`** during the semester. Deleting volumes destroys the CA keys (see §14).
 
-## 6–12. Operating the PKI and services
+## 6. CA initialization (key ceremony)
+Follow [docs/ceremonies/ca-key-ceremony.md](docs/ceremonies/ca-key-ceremony.md). Two team members, about 20 minutes.
+Policy: [docs/certificate-policy.md](docs/certificate-policy.md). Keys: [docs/key-management.md](docs/key-management.md).
+
+Pre-ceremony checks, which anyone can run (they need no keys or passphrases):
+```bash
+bash tests/certificate/test-profiles-dryrun.sh      # TC-26: profiles and policy checker
+bash tests/certificate/test-ceremony-rehearsal.sh   # TC-27: the ceremony scripts end to end (throwaway)
+bash scripts/secret-scan.sh                         # TC-20: no secrets in Git
+```
+
+## 7–12. Operating the PKI and services
 *These sections will be written as each phase is built and tested:* CA initialization, issuing, renewing and revoking
 certificates, the branch upload client, PDF signing and verification, running all tests, and where logs and evidence are stored.
 
