@@ -1,0 +1,212 @@
+# =====================================================================
+# Dhrubotara Diagnostics: isolated PKI lab (Phase 1: topology only)
+#
+# Isolation design (see docs/architecture/lab-architecture.md):
+#   * Both lab networks are `internal: true`: no gateway, no Internet egress,
+#     and published host ports are impossible on them.
+#   * No service publishes a host port. Everything is exercised from lab containers.
+#   * root-ca has `network_mode: none` and the `ceremony` profile, so it is never
+#     started by `docker compose up`. It only runs for a documented ceremony.
+#   * Private keys (from Phase 2) live only in named volumes (Linux filesystem),
+#     never in this project folder.
+#
+# Images are built from pinned base images. Building needs Internet access
+# (Alpine and PyPI packages), but running the lab does not.
+# =====================================================================
+name: dhrubotara-lab
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  restart: "no"
+  init: true
+
+x-pki-image: &pki-image
+  image: dhrubotara-lab/pki-tools:local
+  build:
+    context: ./pki
+    dockerfile: Dockerfile
+
+x-client-image: &client-image
+  image: dhrubotara-lab/lab-client:local
+  build:
+    context: ./branch-client
+    dockerfile: Dockerfile
+
+networks:
+  # Head-office internal network: nginx, apps, issuing CA. Branches are NOT attached.
+  ho-net:
+    driver: bridge
+    internal: true
+  # Simulated branch WAN: only nginx and the client/tester containers.
+  # Cut a branch link with: docker network disconnect dhrubotara-lab_wan-net dhrubotara-lab-branch-01-1
+  wan-net:
+    driver: bridge
+    internal: true
+
+volumes:
+  root-ca-state:      # root CA key (encrypted), cert, DB. Mounted ONLY in root-ca
+  issuing-ca-state:   # issuing CA key (encrypted), DB, CRL, event log. Mounted ONLY in issuing-ca
+  ca-transfer:        # "removable media" between root and issuing CA. Public material only
+  pki-public:         # published CA certs + CRLs (served at http://ca.dhrubotara.test/)
+  nginx-tls:          # server key + chain (Phase 3)
+  nginx-logs:
+  upload-store:       # accepted uploads only (Phase 4)
+  app-logs:
+  branch-01-state:    # BR-01 client key + cert (Phase 4)
+  branch-02-state:    # BR-02 client key + cert (Phase 4)
+  tester-state:       # rogue CA and negative-test material
+
+services:
+
+  # ------------------------------------------------------------------
+  # Offline root CA. Never on a network; never started by `up`.
+  #   docker compose run --rm root-ca            (interactive ceremony shell)
+  # ------------------------------------------------------------------
+  root-ca:
+    <<: [*hardening, *pki-image]
+    profiles: ["ceremony"]
+    network_mode: none
+    cap_drop: [ALL]
+    stdin_open: true
+    tty: true
+    hostname: root-ca
+    volumes:
+      - root-ca-state:/ca/root
+      - ca-transfer:/ca/transfer
+      - ./pki/profiles:/pki/profiles:ro
+      - ./pki/scripts:/pki/scripts:ro
+    command: ["/bin/bash"]
+
+  # ------------------------------------------------------------------
+  # Online issuing CA. Head-office network only; no listening service.
+  # Operated with:  docker compose exec issuing-ca bash
+  # ------------------------------------------------------------------
+  issuing-ca:
+    <<: [*hardening, *pki-image]
+    cap_drop: [ALL]
+    hostname: issuing-ca
+    networks: [ho-net]
+    mem_limit: 128m
+    volumes:
+      - issuing-ca-state:/ca/issuing
+      - ca-transfer:/ca/transfer
+      - pki-public:/ca/public
+      - ./pki/profiles:/pki/profiles:ro
+      - ./pki/scripts:/pki/scripts:ro
+    command: ["sleep", "infinity"]
+
+  # ------------------------------------------------------------------
+  # Placeholder applications (head-office network only)
+  # ------------------------------------------------------------------
+  portal-app:
+    <<: *hardening
+    image: dhrubotara-lab/portal-app:local
+    build:
+      context: ./services/portal
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    hostname: portal-app
+    networks: [ho-net]
+    mem_limit: 192m
+    volumes:
+      - app-logs:/var/log/dhrubotara
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  upload-app:
+    <<: *hardening
+    image: dhrubotara-lab/upload-app:local
+    build:
+      context: ./services/upload-api
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    hostname: upload-app
+    networks: [ho-net]
+    mem_limit: 192m
+    volumes:
+      - upload-store:/srv/uploads
+      - app-logs:/var/log/dhrubotara
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ------------------------------------------------------------------
+  # Head-office reverse proxy: the ONLY container on both networks.
+  # All lab hostnames resolve to it on wan-net (Docker embedded DNS).
+  # ------------------------------------------------------------------
+  nginx:
+    <<: *hardening
+    image: dhrubotara-lab/nginx:local
+    build:
+      context: ./nginx
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE, DAC_OVERRIDE]
+    hostname: nginx
+    mem_limit: 96m
+    depends_on:
+      portal-app:
+        condition: service_healthy
+      upload-app:
+        condition: service_healthy
+    networks:
+      ho-net: {}
+      wan-net:
+        aliases:
+          - portal.dhrubotara.test
+          - doctor.dhrubotara.test
+          - upload.dhrubotara.test
+          - ca.dhrubotara.test
+          - wrong.dhrubotara.test     # deliberately NOT in any certificate SAN (TC-03)
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - nginx-tls:/etc/nginx/tls:ro
+      - pki-public:/srv/pki-public:ro
+      - nginx-logs:/var/log/nginx
+
+  # ------------------------------------------------------------------
+  # Branch clients (one per branch identity) and a tester/attacker box.
+  # WAN only: they can reach nginx and nothing else.
+  # ------------------------------------------------------------------
+  branch-01:
+    <<: [*hardening, *client-image]
+    cap_drop: [ALL]
+    hostname: branch-01
+    networks: [wan-net]
+    mem_limit: 96m
+    environment:
+      BRANCH_ID: BR-01
+    volumes:
+      - branch-01-state:/branch
+    command: ["sleep", "infinity"]
+
+  branch-02:
+    <<: [*hardening, *client-image]
+    cap_drop: [ALL]
+    hostname: branch-02
+    networks: [wan-net]
+    mem_limit: 96m
+    environment:
+      BRANCH_ID: BR-02
+    volumes:
+      - branch-02-state:/branch
+    command: ["sleep", "infinity"]
+
+  tester:
+    <<: [*hardening, *client-image]
+    cap_drop: [ALL]
+    hostname: tester
+    networks: [wan-net]
+    mem_limit: 128m
+    volumes:
+      - tester-state:/tester
+      - ./tests:/tests:ro
+    command: ["sleep", "infinity"]

@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# =====================================================================
+# TC-24: Lab isolation (Phase 1 gate; demo step 1)
+#
+# Proves that lab containers can talk ONLY as designed:
+#   ISO-01  core services running; offline root CA NOT running
+#   ISO-02  no container publishes a host port
+#   ISO-03  no lab container has a default route (no egress path)
+#   ISO-04  root CA container has only the loopback interface
+#   ISO-05  branch/tester resolve the .test names and reach nginx
+#   ISO-06  unknown host name (wrong.dhrubotara.test) is refused by nginx
+#   ISO-07  branch/tester cannot resolve head-office internal containers
+#   ISO-08  branch cannot reach head-office containers even by IP
+#   ISO-09  internal-only /stats endpoint is not exposed on the WAN
+#   ISO-10  head-office containers reach each other (nginx -> apps)
+#   ISO-11  embedded DNS does not resolve external names (informational)
+#
+# Safety: no public system is contacted. ISO-11 only *asks Docker's embedded
+# resolver* about example.com, an IANA-reserved documentation name (RFC 2606).
+#
+# Usage (Git Bash or Linux/macOS, from the project root):
+#   bash tests/network/test-isolation.sh
+# Output is also saved to evidence/raw/ (git-ignored) for review before use as evidence.
+# =====================================================================
+set -uo pipefail
+export MSYS_NO_PATHCONV=1
+cd "$(dirname "$0")/../.."
+
+PROJECT=dhrubotara-lab
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p evidence/raw
+OUT="evidence/raw/TC-24-isolation-${TS}.log"
+exec > >(tee "$OUT") 2>&1
+
+PASS=0; FAIL=0; WARN=0
+pass() { echo "PASS  $1"; PASS=$((PASS+1)); }
+fail() { echo "FAIL  $1"; FAIL=$((FAIL+1)); }
+warn() { echo "WARN  $1"; WARN=$((WARN+1)); }
+ex()   { docker compose exec -T "$@"; }
+
+echo "TC-24 lab isolation test  run=${TS} (UTC)"
+docker version --format 'docker client={{.Client.Version}} server={{.Server.Version}}'
+echo "------------------------------------------------------------"
+
+CORE="issuing-ca portal-app upload-app nginx branch-01 branch-02 tester"
+
+# ISO-01 -------------------------------------------------------------
+running="$(docker compose ps --status running --format '{{.Service}}')"
+for s in $CORE; do
+  grep -qx "$s" <<<"$running" && pass "ISO-01 $s is running" || fail "ISO-01 $s is NOT running"
+done
+grep -qx root-ca <<<"$running" && fail "ISO-01 root-ca is running (must be OFF)" || pass "ISO-01 root-ca is not running (offline)"
+
+# ISO-02 -------------------------------------------------------------
+published="$(docker ps --filter "label=com.docker.compose.project=${PROJECT}" --format '{{.Names}} {{.Ports}}' | grep -- '->' || true)"
+[ -z "$published" ] && pass "ISO-02 no host ports published" || fail "ISO-02 published ports found: $published"
+
+# ISO-03 -------------------------------------------------------------
+for s in $CORE; do
+  routes="$(ex "$s" ip route 2>/dev/null)"
+  if grep -q '^default' <<<"$routes"; then fail "ISO-03 $s has a default route: $(grep '^default' <<<"$routes")"
+  else pass "ISO-03 $s has no default route"; fi
+done
+
+# ISO-04 -------------------------------------------------------------
+links="$(docker compose run --rm --no-deps -T root-ca ip -o link 2>/dev/null | awk -F': ' '{print $2}' | tr '\n' ' ')"
+if [ "$(echo $links)" = "lo" ]; then pass "ISO-04 root-ca interfaces: lo only"
+else fail "ISO-04 root-ca interfaces: '${links}'"; fi
+
+# ISO-05 -------------------------------------------------------------
+for c in branch-01 branch-02 tester; do
+  for h in portal doctor upload; do
+    code="$(ex "$c" curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://${h}.dhrubotara.test/healthz")"
+    [ "$code" = "200" ] && pass "ISO-05 $c -> ${h}.dhrubotara.test via nginx (HTTP $code)" \
+                        || fail "ISO-05 $c -> ${h}.dhrubotara.test returned '$code'"
+  done
+done
+code="$(ex tester curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://ca.dhrubotara.test/)"
+[ "$code" = "200" ] && pass "ISO-05 tester -> ca.dhrubotara.test publication point (HTTP $code)" \
+                    || fail "ISO-05 tester -> ca.dhrubotara.test returned '$code'"
+
+# ISO-06 -------------------------------------------------------------
+code="$(ex tester curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://wrong.dhrubotara.test/)"
+[ "$code" = "421" ] && pass "ISO-06 wrong.dhrubotara.test refused (HTTP 421)" \
+                    || fail "ISO-06 wrong.dhrubotara.test returned '$code' (expected 421)"
+
+# ISO-07 -------------------------------------------------------------
+for c in branch-01 tester; do
+  for target in portal-app upload-app issuing-ca root-ca; do
+    if ex "$c" getent hosts "$target" >/dev/null 2>&1; then fail "ISO-07 $c CAN resolve internal name '$target'"
+    else pass "ISO-07 $c cannot resolve internal name '$target'"; fi
+  done
+done
+
+# ISO-08 -------------------------------------------------------------
+for target in portal-app upload-app issuing-ca; do
+  ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${PROJECT}_ho-net\").IPAddress}}" "$(docker compose ps -q "$target")" 2>/dev/null)"
+  if [ -z "$ip" ]; then fail "ISO-08 could not find ho-net IP of $target"; continue; fi
+  if ex branch-01 curl -s -o /dev/null --connect-timeout 3 --max-time 4 "http://${ip}:8000/healthz"; then
+    fail "ISO-08 branch-01 reached $target at $ip"
+  else pass "ISO-08 branch-01 cannot reach $target by IP ($ip)"; fi
+done
+
+# ISO-09 -------------------------------------------------------------
+code="$(ex branch-01 curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://upload.dhrubotara.test/stats)"
+[ "$code" = "404" ] && pass "ISO-09 /stats not exposed on WAN (HTTP 404)" || fail "ISO-09 /stats from WAN returned '$code'"
+
+# ISO-10 -------------------------------------------------------------
+for target in portal-app upload-app; do
+  if ex nginx wget -qO- --timeout=3 "http://${target}:8000/healthz" >/dev/null 2>&1; then pass "ISO-10 nginx -> $target (ho-net)"
+  else fail "ISO-10 nginx cannot reach $target"; fi
+done
+
+# ISO-11 (informational) ---------------------------------------------
+if ex branch-01 dig +short +time=2 +tries=1 example.com A 2>/dev/null | grep -qE '^[0-9]+\.'; then
+  warn "ISO-11 embedded DNS forwarded an external query (no egress route exists, see ISO-03; recorded as a residual risk: DNS-based exfiltration)"
+else
+  pass "ISO-11 external name not resolvable from branch-01"
+fi
+
+echo "------------------------------------------------------------"
+echo "SUMMARY  pass=$PASS  fail=$FAIL  warn=$WARN   log=$OUT"
+[ "$FAIL" -eq 0 ]

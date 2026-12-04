@@ -1,0 +1,77 @@
+# Requirements traceability matrix
+
+> **Status key:** `PLANNED` = not started · `IN PROGRESS` · `BUILT` = implemented, **not yet tested** ·
+> `VERIFIED` = implemented **and** a linked test was run by the team with recorded evidence.
+> A requirement is never marked `VERIFIED` without an evidence ID (E-xx). Observed results live in `test-plan.md` (A7).
+>
+> Last updated: 2026-12-04 (Phase 1 files written; **not yet run, because Docker isn't installed**). No requirement is complete yet.
+>
+> **Phase 1 (isolated lab):** `docker-compose.yml`, the images, `nginx/`, `scripts/lab-up.sh`, `scripts/lab-down.sh` and `tests/network/test-isolation.sh` (TC-24) are BUILT.
+> The gate is **open** until TC-24 has been run and passes.
+
+## 1. Core requirements R1–R18
+
+| ID | Requirement (course spec §4.1) | Done when (course spec) | Artifacts (planned) | Tests | Phase | Status |
+|---|---|---|---|---|---|---|
+| R1 | System description, architecture and data-flow diagrams (real and lab), asset list | Every trust boundary, key and cert shown; ≥15 assets (A1) | `docs/architecture/*.md`, `docs/asset-inventory.md` | — (documentation) | 0, 8 | IN PROGRESS: diagrams drafted; A1 pending |
+| R2 | Stakeholders, needs, conflicts | ≥8 groups, ≥3 conflicts with handling (A2) | `docs/stakeholder-register.md` | — | 8 | PLANNED |
+| R3 | Threat model: STRIDE, 2 attack trees, mandatory threats a/b/c plus one more | Each threat has L, I, risk, control (A3) | `docs/threat-model.md` | Every threat links to ≥1 TC | 8 (draft earlier) | PLANNED |
+| R4 | Offline root + online issuing CA; certificate policy ≤3 pages | Chain validates; branch cert rejected as server cert; choices explained | `pki/profiles/*.cnf`, `pki/scripts/*`, `docs/certificate-policy.md`, `docker-compose.yml` (root-ca, issuing-ca) | TC-01, TC-02, TC-04, TC-05, TC-23 | 2 | PLANNED |
+| R5 | TLS: prefer 1.3, 1.2 strong only, no ≤1.1, full chain, HSTS, HTTP→HTTPS, old-PC decision | TLS scan shows nothing below policy; old version and weak suite refused | `nginx/nginx.conf`, `nginx/conf.d/*`, `docs/tls-policy.md` | TC-01, TC-03, TC-09, TC-10, TC-17, TC-18 | 3 | PLANNED |
+| R6 | Client cert from each branch device for uploads | Missing, untrusted, expired, revoked and wrong-type refused, logged, nothing stored | `nginx/conf.d/upload.conf`, `services/upload-api/`, `branch-client/` | TC-06, TC-07, TC-08, TC-11, TC-16, TC-19 | 4 | PLANNED |
+| R7 | CRL and/or OCSP; renewal and revocation procedures; expiry warnings; fail-open vs fail-closed decision | Revoked cert rejected within stated time; expiry warning appears; choice justified | `pki/scripts/revoke-cert.sh`, `generate-crl.sh`, `check-expiry.sh`, `docs/renewal-and-revocation.md` | TC-08, TC-11, TC-12, TC-21 | 5 | PLANNED |
+| R8 | PDF report signing; doctor verification steps; timestamping considered; per-pathologist vs org cert justified | Genuine verifies; edited fails; revoked signer flagged; non-technical tester can follow steps | `services/pdf-signing/`, `docs/doctor-verification-guide.md` | TC-13, TC-14, TC-22 | 6 | PLANNED |
+| R9 | Key lifecycle for every key type | Key table complete; compromise covers revoke, reissue, notify; no private key in repo, chat or AI tool | `docs/key-management.md`, `.gitignore`, secret-scan script | TC-20, TC-23 | 2, 8 | IN PROGRESS: `.gitignore` drafted |
+| R10 | Compare with ≥5 standards or guides | ≥3 gaps or conflicts resolved (A5) | `docs/standards-gap-analysis.md` | — | 8 | PLANNED |
+| R11 | ≥3 trade-offs | Each has options, choice, reason, remaining risk, linked test (A4) | `docs/design-decisions.md` | Linked per decision (e.g. TC-09, TC-11, TC-21) | 0 (proposals), 8 | IN PROGRESS: proposals awaiting approval |
+| R12 | Tests and 5–8 min recorded demo | ≥13 tests across all categories, with results and evidence (A7) | `docs/test-plan.md`, `tests/**`, `scripts/run-tests.sh`, `docs/demo-script.md`, `evidence/` | All TC | 3–7 | PLANNED |
+| R13 | AI-driven threat: analyze, mitigate, test, look ahead | Attack tree, mitigation, ≥1 test | `docs/threat-model.md` §AI, `pki/scripts/approve-request.*`, `tests/ai-social-engineering/` | TC-05, TC-15 | 7 | PLANNED |
+| R14 | Legal analysis plus testing authorization | All questions answered with named laws and duties; testing authorization included | `docs/legal-analysis-research.md`, `docs/testing-authorization.md` | — | 8 (students verify sources) | PLANNED |
+| R15 | Ethical analysis | One dilemma, code clauses, named framework, decision | `docs/ethical-analysis.md` | — | 8 | PLANNED |
+| R16 | Report in the 16-section structure | All 16 sections present | `docs/report-outline.md` | — | 8 | PLANNED |
+| R17 | Presentation; every member presents | Non-technical listener understands | `docs/presentation-outline.md` | — | 8 | PLANNED |
+| R18 | Adaptation plan plus learning log | ≥3 trigger→change pairs; A9 complete | `docs/adaptation-plan.md`, `docs/learning-log.md` | — | 8 (log: ongoing) | IN PROGRESS: log template created |
+
+## 2. Extensions X1–X6 (group of 5 → three required for Excellent; D-10)
+
+| ID | Extension | Done when | Proposed approach | Linked to | Status |
+|---|---|---|---|---|---|
+| X1 | ACME (RFC 8555), short-lived certs | Renews automatically without service interruption | `step-ca` ACME provisioner as an *intermediate under the lab root*, plus an ACME client in the nginx container | R7, D-04 | NOT SELECTED |
+| X2 | Issuing-CA key in TPM, smart card or token (software token stand-in allowed) | Key can't be exported; issuance works through the token | SoftHSM2 + OpenSSL PKCS#11 provider; key generated non-extractable | R9 | NOT SELECTED |
+| X3 | Post-quantum readiness | Crypto inventory complete; negotiated group shown or limitation explained; FIPS 204/205 plan | OpenSSL 3.5 supports the hybrid group `X25519MLKEM768`; show it in `s_client` if the nginx image's OpenSSL supports it | R18 | TENTATIVE (group of 5) |
+| X4 | Append-only issuance log + out-of-policy alert | Out-of-policy cert triggers an alert in the demo | Hash-chained JSONL log; policy checker run after every issuance | R13 (shares the approval workflow) | TENTATIVE (group of 5) |
+| X5 | Short-lived SSH certificates for admins | Certificate login works; expired cert rejected | `ssh-keygen -s` user CA; sshd container with `TrustedUserCAKeys` | R9 | NOT SELECTED |
+| X6 | OCSP stapling + measurements under link loss | Results for ≥2 network conditions linked to the R7 decision | `openssl ocsp` responder; nginx `ssl_stapling`; `tc netem` or network disconnect | R7, D-05 | TENTATIVE (group of 5) |
+
+## 3. Planned test set (A7 detail lives in `test-plan.md`; this table is the index)
+
+Course minimum per category (course spec §7) → planned coverage:
+
+| Category (min) | Planned tests |
+|---|---|
+| Chain and trust (3) | TC-01 valid chain accepted · TC-02 untrusted-CA server cert rejected · TC-03 hostname mismatch rejected |
+| Wrong issuance (2) | TC-04 branch cert used as server cert rejected · TC-05 issuance without approval refused or alerted · TC-16 wrong-type cert used for upload rejected |
+| Expiry and revocation (3) | TC-08 expired client cert rejected · TC-11 revoked client cert rejected (propagation time measured) · TC-12 expiry warning raised · TC-14 revoked signer flagged · TC-21 revocation-unavailable behavior |
+| Downgrade (2) | TC-09 TLS 1.0/1.1 refused · TC-10 weak cipher refused · TC-18 TLS scan shows nothing below policy |
+| Report signing (2) | TC-13 genuine verifies / edited fails · TC-22 non-technical verification walk-through |
+| AI-driven threat (1) | TC-15 urgent unapproved role-play request blocked and alerted |
+| Legitimate use and other | TC-06 missing client cert rejected · TC-07 untrusted client cert rejected · TC-17 HSTS + HTTP→HTTPS · TC-19 valid branch upload accepted and stored · TC-20 no private key or secret in Git · TC-23 root CA has no network and is not running |
+
+**R6 "five tests" mapping:** missing → TC-06, untrusted → TC-07, expired → TC-08, revoked → TC-11, wrong-type → TC-16.
+
+| Lab isolation (gate, not a course category) | TC-24 isolation checks ISO-01 to ISO-11 (Phase 1) |
+
+**Total planned: 24** (course minimum 13). Every test's *Observed* and *Evidence* fields stay **PENDING** until run.
+
+## 4. Requirement → test coverage check
+
+| Must have a test (course spec §7) | Covered by |
+|---|---|
+| R4 | TC-01, TC-02, TC-04, TC-05, TC-23 |
+| R5 | TC-03, TC-09, TC-10, TC-17, TC-18 |
+| R6 | TC-06, TC-07, TC-08, TC-11, TC-16, TC-19 |
+| R7 | TC-11, TC-12, TC-21 |
+| R8 | TC-13, TC-14, TC-22 |
+| R9 | TC-20, TC-23 |
+| R13 | TC-05, TC-15 |
+| Every threat in A3 | To be checked when the risk register is written (Phase 8 draft; started in Phase 2) |

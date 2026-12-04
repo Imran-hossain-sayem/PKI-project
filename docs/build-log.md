@@ -1,0 +1,11 @@
+# Build log
+
+Course spec §6: record the date, member, what and why. The **Member** column is filled in by the students.
+Entries made by Claude Code are marked `Claude Code (AI)` so they can be declared in Form B.
+Reference entries as B-01, B-02, and so on.
+
+| ID | Date | Member | What | Why |
+|---|---|---|---|---|
+| B-01 | 2026-12-04 | Claude Code (AI), supervised by: _(student name)_ | Phase 0: inspected the workspace and environment (no Docker; C: 2.2 GB free; OpenSSL 3.5.6; Python 3.13). Read the course spec in full. Created the repo skeleton, `.gitignore`, `CLAUDE.md`, `.env.example`, spec notes, scenario and lab architecture diagrams, data-flow diagram, traceability matrix and proposed decisions D-01–D-12. **No keys, certificates or secrets were generated.** | Phase 0 of the build brief: planning gate before implementation |
+| B-02 | 2026-12-04 | Claude Code (AI), supervised by: _(student name)_ | Phase 1 files written. `docker-compose.yml`: two `internal` networks (`ho-net`, `wan-net`), no published ports, root CA with `network_mode: none` under profile `ceremony`, `.test` names as nginx network aliases, hardening (cap_drop, no-new-privileges, read-only rootfs, mem limits). Images: `pki/Dockerfile`, `nginx/Dockerfile`, `services/portal/`, `services/upload-api/`, `branch-client/Dockerfile` (all Alpine 3.22 / OpenSSL 3.5). Phase 1 HTTP-only placeholder nginx vhosts. Scripts `scripts/lab-up.sh`, `scripts/lab-down.sh`; test `tests/network/test-isolation.sh` (TC-24). Split the app into `portal-app` and `upload-app`. Static checks: Compose YAML parsed, `bash -n` OK. **Not run: Docker isn't installed, so TC-24 is PENDING.** | Phase 1 of the build brief: isolated lab |
+| B-03 | 2026-12-04 | Claude Code (AI), supervised by: _(student name)_ | Recorded team decisions: D-02 approved (ran `git init -b main`; no commits), D-06 = (d) old PC withdrawn from uploads, D-08 = students run CA ceremonies, D-10 = group of 5 (X3, X4, X6 tentative), remaining defaults accepted. Sanity check of `.gitignore` with `git check-ignore --no-index` on hypothetical key, cert, env and evidence paths: all ignored; configs and scripts tracked. (TC-20 itself runs in Phase 2.) | Team answers to the Phase 0 decision list |
