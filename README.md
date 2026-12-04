@@ -2,8 +2,8 @@
 
 CSE487 Cyber Security, Ethics and Law (Fall 2026), East West University. Mini Project, Track 2.
 
-> **Current status: Phase 2 (PKI).** The isolated lab is running and verified (TC-24). The CA scripts are built and rehearsed;
-> **the real CA does not exist until the students run the [key ceremony](docs/ceremonies/ca-key-ceremony.md).**
+> **Current status: Phase 2 (PKI) complete.** The isolated lab is verified (TC-24). The lab root and issuing CA were created
+> in a student key ceremony on 2026-12-05 (TC-23, TC-25 pass). Next: Phase 3, TLS for the portals.
 > See [docs/requirements-traceability.md](docs/requirements-traceability.md) for live status and [docs/test-plan.md](docs/test-plan.md) for test results.
 
 ## 1. Overview and scope

@@ -47,11 +47,23 @@ confirm_fingerprint() {
   info "fingerprint confirmed."
 }
 
+# Run a passphrase-protected OpenSSL step, allowing up to 3 attempts (typos are invisible
+# because the terminal does not echo). The passphrase is still typed only into OpenSSL.
+with_retries() {
+  local i
+  for i in 1 2 3; do
+    "$@" && return 0
+    [ "$i" -lt 3 ] && printf '\n    That did not work (usually a mistyped passphrase). Attempt %d of 3; try again.\n' "$((i+1))"
+  done
+  die "3 failed attempts. Nothing more was changed; rerun the same command to resume from this step."
+}
+
 confirm_yes() {
   local answer
   printf '\n    %s Type YES to continue: ' "$1"
   read -r answer
-  [ "$answer" = "YES" ] || die "operator did not confirm. Nothing was changed."
+  answer="$(printf '%s' "$answer" | tr -d '[:space:]' | tr 'a-z' 'A-Z')"
+  [ "$answer" = "YES" ] || die "operator did not confirm (you typed something other than YES). Nothing was changed."
 }
 
 # Append one event to the issuing CA's event log (JSON Lines, no secrets).

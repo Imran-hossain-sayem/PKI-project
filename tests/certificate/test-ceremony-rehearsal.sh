@@ -58,13 +58,21 @@ pubfp() { openssl req -in "$1" -noout -pubkey | openssl pkey -pubin -outform DER
 S=/pki/scripts
 
 # REH-01 root init
-step REH-01 'YES\n' bash $S/root-init.sh
+step REH-01 'yes\n' bash $S/root-init.sh   # lowercase on purpose: confirm_yes is case-insensitive
 [ -s /ca/root/certs/root-ca.cert.pem ] && [ -s /ca/transfer/from-root/root-ca.cert.pem ] && [ -s /ca/transfer/from-root/root-ca.crl.pem ] \
   && [ "$(stat -c %a /ca/root/private)" = 700 ] && [ "$(stat -c %a /ca/root/private/root-ca.key.pem)" = 400 ] \
   && pass "REH-01 root-init: root cert + CRL created, private/ 700, key 400, public copies in transfer" || fail "REH-01 root-init"
 
 # REH-02 root-init refuses to overwrite
 step REH-02 'YES\n' bash $S/root-init.sh && fail "REH-02 root-init ran twice" || pass "REH-02 root-init refuses to overwrite an existing root"
+
+# REH-02b resume: key exists but the certificate step never completed (e.g. mistyped passphrase)
+keyhash="$(sha256sum /ca/root/private/root-ca.key.pem | cut -d' ' -f1)"
+rm -f /ca/root/certs/root-ca.cert.pem
+step REH-02b 'yes\n' bash $S/root-init.sh
+[ -s /ca/root/certs/root-ca.cert.pem ] && [ "$(sha256sum /ca/root/private/root-ca.key.pem | cut -d' ' -f1)" = "$keyhash" ] \
+  && cmp -s /ca/root/certs/root-ca.cert.pem /ca/transfer/from-root/root-ca.cert.pem \
+  && pass "REH-02b root-init resumes after an interrupted run: same key kept, certificate created" || fail "REH-02b resume"
 
 # REH-03 issuing init
 step REH-03 'YES\n' bash $S/issuing-init.sh

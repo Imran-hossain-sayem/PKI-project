@@ -14,7 +14,8 @@
 2. Decide as a team **who keeps each passphrase and how** (for example, a sealed envelope held by one member and a copy in a
    personal password manager held by another). Record only *who* holds it in the ceremony record, never the passphrase itself.
 3. Use **PowerShell in the VS Code terminal** (or Windows Terminal). OpenSSL needs a real terminal to hide what you type.
-   If you use Git Bash and see `the input device is not a TTY`, prefix each command with `winpty`.
+   **Don't use Git Bash for steps 1–5:** it rewrites `/pki/scripts/...` into `C:/Program Files/Git/pki/...` ("No such file or directory").
+   If you must, start each command with `MSYS_NO_PATHCONV=1`, and add `winpty` if you see `the input device is not a TTY`.
 4. Don't record the screen during passphrase entry. OpenSSL doesn't echo it, but the terminal history may show mistakes.
 5. If any step prints `ERROR`, **stop**. Note it in the record and ask before retrying. Every script refuses to overwrite an existing key.
 
