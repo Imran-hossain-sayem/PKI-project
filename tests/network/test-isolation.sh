@@ -71,11 +71,22 @@ else fail "ISO-04 root-ca interfaces: '${links}'"; fi
 # Since Phase 3 the sites are HTTPS-only; clients use the lab trust anchor installed in their volume.
 for c in branch-01 branch-02 tester; do
   ta=/branch/trust/root-ca.pem; [ "$c" = tester ] && ta=/tester/trust/root-ca.pem
-  for h in portal doctor upload; do
+  for h in portal doctor; do
     code="$(ex "$c" curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert "$ta" "https://${h}.dhrubotara.test/healthz")"
     [ "$code" = "200" ] && pass "ISO-05 $c -> ${h}.dhrubotara.test via nginx (HTTPS $code)" \
                         || fail "ISO-05 $c -> ${h}.dhrubotara.test returned '$code'"
   done
+  # Since Phase 4 upload.dhrubotara.test requires a client certificate (mTLS): branches use their
+  # device certificate (expect 200); the tester has none (expect 400 from nginx, never 200).
+  if [ "$c" = tester ]; then
+    code="$(ex "$c" curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert "$ta" "https://upload.dhrubotara.test/healthz")"
+    [ "$code" = "400" ] && pass "ISO-05 $c -> upload.dhrubotara.test reached nginx; no client certificate, refused (HTTPS $code)" \
+                        || fail "ISO-05 $c -> upload.dhrubotara.test without client certificate returned '$code' (expected 400)"
+  else
+    code="$(ex "$c" curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert "$ta" --cert /branch/tls/client-chain.pem --key /branch/tls/client.key "https://upload.dhrubotara.test/healthz")"
+    [ "$code" = "200" ] && pass "ISO-05 $c -> upload.dhrubotara.test via nginx with its device certificate (HTTPS $code)" \
+                        || fail "ISO-05 $c -> upload.dhrubotara.test with device certificate returned '$code'"
+  fi
 done
 code="$(ex tester curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://ca.dhrubotara.test/)"
 [ "$code" = "200" ] && pass "ISO-05 tester -> ca.dhrubotara.test publication point (HTTP $code)" \
@@ -104,7 +115,7 @@ for target in portal-app upload-app issuing-ca; do
 done
 
 # ISO-09 -------------------------------------------------------------
-code="$(ex branch-01 curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert /branch/trust/root-ca.pem https://upload.dhrubotara.test/stats)"
+code="$(ex branch-01 curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert /branch/trust/root-ca.pem --cert /branch/tls/client-chain.pem --key /branch/tls/client.key https://upload.dhrubotara.test/stats)"
 [ "$code" = "404" ] && pass "ISO-09 /stats not exposed on WAN (HTTP 404)" || fail "ISO-09 /stats from WAN returned '$code'"
 
 # ISO-10 -------------------------------------------------------------

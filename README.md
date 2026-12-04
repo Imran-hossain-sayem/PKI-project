@@ -2,9 +2,11 @@
 
 CSE487 Cyber Security, Ethics and Law (Fall 2026), East West University. Mini Project, Track 2.
 
-> **Current status: Phase 3 (TLS) complete.** The isolated lab is verified (TC-24). The lab root and issuing CA were created
+> **Current status: Phase 4 (mTLS uploads) complete.** The isolated lab is verified (TC-24). The lab root and issuing CA were created
 > in a student key ceremony on 2026-12-05 (TC-23, TC-25 pass). portal, doctor and upload `.dhrubotara.test` are served over
-> HTTPS only (TLS 1.2/1.3, see `docs/tls-policy.md`; `bash tests/tls/test-tls.sh`: 33/33 pass). Next: Phase 4, mTLS for branch uploads.
+> HTTPS only (`docs/tls-policy.md`; `bash tests/tls/test-tls.sh`: 33/33). Uploads need a branch device certificate
+> (BR-01, BR-02); missing, untrusted, expired and wrong-type certificates are refused and logged (`bash tests/mtls/test-mtls.sh`: 15/15).
+> Next: Phase 5, revocation (CRL), renewal and expiry warnings.
 > See [docs/requirements-traceability.md](docs/requirements-traceability.md) for live status and [docs/test-plan.md](docs/test-plan.md) for test results.
 
 ## 1. Overview and scope

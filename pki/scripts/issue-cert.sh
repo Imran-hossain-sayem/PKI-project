@@ -8,6 +8,9 @@
 #
 #   --profile  server | branch-client | doc-signing
 #   --days     optional, at most the profile maximum (90 / 180 / 365)
+#   --test-expired  ONLY for profile branch-client with a reserved TEST identity BR-90..BR-99:
+#              issue a certificate that is already expired (valid from 2 days ago to 1 day ago),
+#              for the expired-certificate test TC-08. Refused for every other name. Logged.
 #
 # Controls, in order (certificate policy, "Issuance rules"):
 #   1. policy-check.sh: profile, naming rule, SAN allow-list, CSR signature, ECDSA P-256/P-384
@@ -21,11 +24,13 @@
 # =====================================================================
 source /pki/scripts/lib.sh
 
-profile="" csr="" cn="" days=""
+profile="" csr="" cn="" days="" test_expired=no
 sans=()
-args=("$@")
+args=()                      # what policy-check.sh sees: everything except --test-expired
+for a in "$@"; do [ "$a" = --test-expired ] || args+=("$a"); done
 while [ $# -gt 0 ]; do
   case "$1" in
+    --test-expired) test_expired=yes; shift ;;
     --profile) profile="$2"; shift 2 ;;
     --csr)     csr="$2"; shift 2 ;;
     --cn)      cn="$2"; shift 2 ;;
@@ -45,6 +50,12 @@ if ! decision="$(bash /pki/scripts/policy-check.sh "${args[@]}")"; then
   die "$decision"
 fi
 info "$decision"
+if [ "$test_expired" = yes ]; then
+  if [ "$profile" != branch-client ] || ! [[ "$cn" =~ ^BR-9[0-9]$ ]]; then
+    log_event issue refused profile="$profile" cn="$cn" reason="--test-expired is only for reserved test identities BR-90..BR-99"
+    die "--test-expired is only allowed for profile branch-client with CN BR-90..BR-99 (reserved test identities)."
+  fi
+fi
 case "$profile" in
   server)        section=server_cert;        ou="Head Office Services";  : "${days:=90}"  ;;
   branch-client) section=branch_client_cert; ou="Branch Upload Devices"; : "${days:=180}" ;;
@@ -76,10 +87,18 @@ say "Issuing: profile=$profile  subject=$subj  days=$days"
 info "Enter the ISSUING passphrase, then answer y and y."
 
 # ---- 4. sign ---------------------------------------------------------
-openssl ca -config "$cnf" -extensions "$section" -days "$days" -notext \
+validity=(-days "$days")
+if [ "$test_expired" = yes ]; then
+  now="$(date -u +%s)"
+  validity=(-startdate "$(date -u -d "@$((now - 172800))" +%Y%m%d%H%M%SZ)"
+            -enddate   "$(date -u -d "@$((now - 86400))"  +%Y%m%d%H%M%SZ)")
+  info "TEST IDENTITY: this certificate is issued ALREADY EXPIRED (for TC-08). It can never be used successfully."
+fi
+openssl ca -config "$cnf" -extensions "$section" "${validity[@]}" -notext \
   -subj "$subj" -in "$csr" -out "$tmpdir/cert.pem"
 
-openssl verify -CAfile "$ISSUING_DIR/certs/ca-chain.pem" "$tmpdir/cert.pem" >/dev/null \
+vflags=(); [ "$test_expired" = yes ] && vflags=(-no_check_time)   # expired test cert: verify all but time
+openssl verify "${vflags[@]}" -CAfile "$ISSUING_DIR/certs/ca-chain.pem" "$tmpdir/cert.pem" >/dev/null \
   || die "issued certificate does not verify against the CA chain."
 serial="$(openssl x509 -in "$tmpdir/cert.pem" -noout -serial | cut -d= -f2)"
 fp="$(cert_fp "$tmpdir/cert.pem")"
@@ -87,7 +106,7 @@ out="$ISSUING_DIR/issued/${cn}.${serial}.cert.pem"
 install -m 0644 "$tmpdir/cert.pem" "$out"
 install -m 0644 "$tmpdir/cert.pem" "$ISSUING_DIR/issued/${cn}.cert.pem"     # "latest" for this name
 
-log_event issue ok profile="$profile" cn="$cn" serial="$serial" sha256="$fp" days="$days" \
+log_event issue ok profile="$profile" cn="$cn" serial="$serial" sha256="$fp" days="$days" test_expired="$test_expired" \
   sans="${sans[*]:-}" not_after="$(openssl x509 -in "$out" -noout -enddate | cut -d= -f2)"
 
 say "Issued:"

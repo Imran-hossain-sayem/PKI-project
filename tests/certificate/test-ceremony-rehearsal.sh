@@ -116,6 +116,18 @@ chain=/ca/issuing/certs/ca-chain.pem
   && /usr/bin/openssl verify -CAfile $chain -purpose sslclient /ca/issuing/issued/BR-01.cert.pem >/dev/null 2>&1 \
   && pass "REH-09 issue-cert: server (portal+doctor) and BR-01 client issued and verify" || fail "REH-09 issue-cert"
 
+# REH-09c --test-expired: allowed only for reserved test identities BR-90..BR-99; result is expired
+/usr/bin/openssl req -new -key br.key -subj "/CN=x" -out /ca/issuing/requests/br-90.csr.pem
+step REH-09c 'y\ny\n' bash $S/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/br-90.csr.pem --cn BR-90 --test-expired
+e90="$(/usr/bin/openssl verify -CAfile $chain -purpose sslclient /ca/issuing/issued/BR-90.cert.pem 2>&1)"
+grep -q 'certificate has expired' <<<"$e90" \
+  && /usr/bin/openssl verify -no_check_time -CAfile $chain -purpose sslclient /ca/issuing/issued/BR-90.cert.pem >/dev/null 2>&1 \
+  && jq -e 'select(.action=="issue" and .result=="ok" and .cn=="BR-90" and .test_expired=="yes")' /ca/issuing/log/ca-events.jsonl >/dev/null \
+  && pass "REH-09c --test-expired BR-90: issued already expired, valid in every other respect, logged test_expired=yes" || fail "REH-09c test-expired: $e90"
+step REH-09d 'y\ny\n' bash $S/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/br-01.csr.pem --cn BR-02 --test-expired \
+  && fail "REH-09d --test-expired accepted for a real branch id" \
+  || { [ ! -e /ca/issuing/issued/BR-02.cert.pem ] && pass "REH-09d --test-expired refused for real branch id BR-02; nothing issued" || fail "REH-09d BR-02 issued"; }
+
 # REH-10 refused request is logged and never reaches the CA key
 step REH-10 'y\ny\n' bash $S/issue-cert.sh --profile server --csr /ca/issuing/requests/portal.csr.pem \
   --cn wrong.dhrubotara.test --san wrong.dhrubotara.test && fail "REH-10 out-of-policy request issued" \

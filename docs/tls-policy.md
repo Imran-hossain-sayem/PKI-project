@@ -8,7 +8,7 @@ Applies to the head-office nginx reverse proxy (`nginx/conf.d/`). Status: **impl
 |---|---|---|
 | `portal.dhrubotara.test` | HTTPS → portal-app | 301 to HTTPS |
 | `doctor.dhrubotara.test` | HTTPS → portal-app | 301 to HTTPS |
-| `upload.dhrubotara.test` | HTTPS → upload-app (`/stats` returns 404; mTLS is added in Phase 4) | 301 to HTTPS |
+| `upload.dhrubotara.test` | HTTPS + **mandatory client certificate** (mTLS, §9) → upload-app (`/stats` returns 404) | 301 to HTTPS |
 | `ca.dhrubotara.test` | none | CA certificates and CRLs, plain HTTP on purpose (see §5) |
 | any other name or no SNI | handshake refused (`ssl_reject_handshake`) | 421 Misdirected Request |
 
@@ -50,3 +50,11 @@ All suites give forward secrecy (ECDHE) and authenticated encryption (AEAD). CBC
 
 ## 8. How it is verified
 `bash tests/tls/test-tls.sh` runs from the branch and tester containers. It uses the OpenSSL 3.5 `s_client`, `curl`, and `nmap ssl-enum-ciphers` (run as a TCP connect scan with `--unprivileged`, because the containers drop all Linux capabilities). It never contacts anything outside the lab networks.
+
+## 9. Mutual TLS for branch uploads (R6, Phase 4)
+- `upload.dhrubotara.test` requires a client certificate (`ssl_verify_client on`, depth 2). Trust is `client-ca.pem`: the lab root and Issuing CA 1. It was installed by `scripts/pki/install-nginx-client-trust.sh` only after the root fingerprint matched the ceremony record.
+- OpenSSL checks the chain, the validity period and the **sslclient purpose** (EKU clientAuth). Server and signing certificates are refused.
+- A failure gets HTTP 400 from nginx before anything reaches the application. The reason is logged in the access log (`client_verify`: `NONE` or `FAILED:<reason>`) and in the error log.
+- nginx sends the verified identity to upload-app in `X-Client-*` headers. It replaces any same-named header the client sent. upload-app accepts requests only from the nginx container, and takes the branch identity only from the certificate (D-18).
+- **Asking for a certificate on one site cannot be bypassed through another:** a TLS connection opened for `portal` (no certificate requested) that asks for `Host: upload` gets 421 Misdirected Request (MT-04).
+- **Not yet:** revocation checking (CRL, fail-closed per D-05) is added in Phase 5 (TC-11, TC-21).

@@ -44,7 +44,10 @@ All subjects begin `C=BD, O=Dhrubotara Diagnostics Ltd (Lab)`. Leaf keys must be
 5. Server names must appear in `pki/profiles/allowed-server-names.txt` (PCK-02, PCK-03). `wrong.dhrubotara.test` is deliberately absent.
 6. Validity must not exceed the profile maximum (PCK-11) or the issuing CA's own remaining lifetime.
 7. The operator must enter the issuing passphrase and confirm the signing twice.
-8. **Planned (Phase 7, R13, D-09):** two signed approvals from two different registered roles before step 7. Missing or duplicate
+8. **Reserved test identities `BR-90`..`BR-99`** (D-17) exist only for negative tests. Only for them, `--test-expired` issues a
+   certificate that is already expired (valid from 2 days ago to 1 day ago). The script refuses this option for any other name
+   (REH-09d), and logs it (`test_expired=yes`). They are never installed on a real branch device.
+9. **Planned (Phase 7, R13, D-09):** two signed approvals from two different registered roles before step 7. Missing or duplicate
    approvals mean refusal plus an alert.
 
 Every issuance **and every refusal** is appended to the CA event log (`/ca/issuing/log/ca-events.jsonl`), with time, operator,
