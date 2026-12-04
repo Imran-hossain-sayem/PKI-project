@@ -4,7 +4,8 @@
 # Phase 3 adds testssl.sh to the tester, and Phase 4 adds the upload client.
 FROM alpine:3.22
 
-RUN apk add --no-cache bash curl openssl python3 bind-tools iproute2 jq \
+# nmap + nmap-scripts: ssl-enum-ciphers TLS scan for TC-18 (testssl.sh is not packaged for Alpine).
+RUN apk add --no-cache bash curl openssl python3 bind-tools iproute2 jq nmap nmap-scripts \
  && mkdir -p /branch /tester /lab/trust
 
 WORKDIR /work

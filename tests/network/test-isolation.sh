@@ -68,10 +68,12 @@ if [ "$(echo $links)" = "lo" ]; then pass "ISO-04 root-ca interfaces: lo only"
 else fail "ISO-04 root-ca interfaces: '${links}'"; fi
 
 # ISO-05 -------------------------------------------------------------
+# Since Phase 3 the sites are HTTPS-only; clients use the lab trust anchor installed in their volume.
 for c in branch-01 branch-02 tester; do
+  ta=/branch/trust/root-ca.pem; [ "$c" = tester ] && ta=/tester/trust/root-ca.pem
   for h in portal doctor upload; do
-    code="$(ex "$c" curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://${h}.dhrubotara.test/healthz")"
-    [ "$code" = "200" ] && pass "ISO-05 $c -> ${h}.dhrubotara.test via nginx (HTTP $code)" \
+    code="$(ex "$c" curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert "$ta" "https://${h}.dhrubotara.test/healthz")"
+    [ "$code" = "200" ] && pass "ISO-05 $c -> ${h}.dhrubotara.test via nginx (HTTPS $code)" \
                         || fail "ISO-05 $c -> ${h}.dhrubotara.test returned '$code'"
   done
 done
@@ -102,7 +104,7 @@ for target in portal-app upload-app issuing-ca; do
 done
 
 # ISO-09 -------------------------------------------------------------
-code="$(ex branch-01 curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://upload.dhrubotara.test/stats)"
+code="$(ex branch-01 curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert /branch/trust/root-ca.pem https://upload.dhrubotara.test/stats)"
 [ "$code" = "404" ] && pass "ISO-09 /stats not exposed on WAN (HTTP 404)" || fail "ISO-09 /stats from WAN returned '$code'"
 
 # ISO-10 -------------------------------------------------------------

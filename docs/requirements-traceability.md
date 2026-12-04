@@ -11,7 +11,11 @@
 >
 > **Phase 2 (PKI):** profiles, ceremony scripts, issuance policy checker, certificate policy and key-management draft are BUILT.
 > Pre-ceremony tests passed: TC-26 (30/30), TC-27 (13/13), TC-20 (6/6). Key ceremony run by a student (solo) on 2026-12-05;
-> TC-23 (7/7) and TC-25 (6/6) passed. **Phase 2 gate passed**, pending team approval to start Phase 3.
+> TC-23 (7/7) and TC-25 (6/6) passed. **Phase 2 gate passed**.
+>
+> **Phase 3 (TLS):** server certificate issued by a student (ISSUING passphrase) on 2026-12-05; HTTPS live on portal, doctor, upload.
+> `tests/tls/test-tls.sh` 33 pass, 0 fail (TC-01, 02, 03, 09, 10, 17, 18); TC-24 43/0/0 and TC-20 6/6 rerun. **Phase 3 gate passed**, pending team approval to start Phase 4.
+> TC-04 (branch cert used as a server cert) moves to Phase 4, when BR-01 exists.
 
 ## 1. Core requirements R1–R18
 
@@ -21,7 +25,7 @@
 | R2 | Stakeholders, needs, conflicts | ≥8 groups, ≥3 conflicts with handling (A2) | `docs/stakeholder-register.md` | — | 8 | PLANNED |
 | R3 | Threat model: STRIDE, 2 attack trees, mandatory threats a/b/c plus one more | Each threat has L, I, risk, control (A3) | `docs/threat-model.md` | Every threat links to ≥1 TC | 8 (draft earlier) | PLANNED |
 | R4 | Offline root + online issuing CA; certificate policy ≤3 pages | Chain validates; branch cert rejected as server cert; choices explained | `pki/profiles/*.cnf`, `pki/scripts/*`, `docs/certificate-policy.md`, `docker-compose.yml` (root-ca, issuing-ca) | TC-01, TC-02, TC-04, TC-05, TC-23, TC-25, TC-26, TC-27 | 2 | BUILT, CA live: TC-23/25/26/27 pass. VERIFIED needs TC-01/02/04 (Phases 3–4) and evidence IDs |
-| R5 | TLS: prefer 1.3, 1.2 strong only, no ≤1.1, full chain, HSTS, HTTP→HTTPS, old-PC decision | TLS scan shows nothing below policy; old version and weak suite refused | `nginx/nginx.conf`, `nginx/conf.d/*`, `docs/tls-policy.md` | TC-01, TC-03, TC-09, TC-10, TC-17, TC-18 | 3 | PLANNED |
+| R5 | TLS: prefer 1.3, 1.2 strong only, no ≤1.1, full chain, HSTS, HTTP→HTTPS, old-PC decision | TLS scan shows nothing below policy; old version and weak suite refused | `nginx/nginx.conf`, `nginx/conf.d/*`, `docs/tls-policy.md` | TC-01, TC-03, TC-09, TC-10, TC-17, TC-18 | 3 | TESTED (all pass 2026-12-05) |
 | R6 | Client cert from each branch device for uploads | Missing, untrusted, expired, revoked and wrong-type refused, logged, nothing stored | `nginx/conf.d/upload.conf`, `services/upload-api/`, `branch-client/` | TC-06, TC-07, TC-08, TC-11, TC-16, TC-19 | 4 | PLANNED |
 | R7 | CRL and/or OCSP; renewal and revocation procedures; expiry warnings; fail-open vs fail-closed decision | Revoked cert rejected within stated time; expiry warning appears; choice justified | `pki/scripts/revoke-cert.sh`, `generate-crl.sh`, `check-expiry.sh`, `docs/renewal-and-revocation.md` | TC-08, TC-11, TC-12, TC-21 | 5 | PLANNED |
 | R8 | PDF report signing; doctor verification steps; timestamping considered; per-pathologist vs org cert justified | Genuine verifies; edited fails; revoked signer flagged; non-technical tester can follow steps | `services/pdf-signing/`, `docs/doctor-verification-guide.md` | TC-13, TC-14, TC-22 | 6 | PLANNED |

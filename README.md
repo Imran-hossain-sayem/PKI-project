@@ -2,8 +2,9 @@
 
 CSE487 Cyber Security, Ethics and Law (Fall 2026), East West University. Mini Project, Track 2.
 
-> **Current status: Phase 2 (PKI) complete.** The isolated lab is verified (TC-24). The lab root and issuing CA were created
-> in a student key ceremony on 2026-12-05 (TC-23, TC-25 pass). Next: Phase 3, TLS for the portals.
+> **Current status: Phase 3 (TLS) complete.** The isolated lab is verified (TC-24). The lab root and issuing CA were created
+> in a student key ceremony on 2026-12-05 (TC-23, TC-25 pass). portal, doctor and upload `.dhrubotara.test` are served over
+> HTTPS only (TLS 1.2/1.3, see `docs/tls-policy.md`; `bash tests/tls/test-tls.sh`: 33/33 pass). Next: Phase 4, mTLS for branch uploads.
 > See [docs/requirements-traceability.md](docs/requirements-traceability.md) for live status and [docs/test-plan.md](docs/test-plan.md) for test results.
 
 ## 1. Overview and scope

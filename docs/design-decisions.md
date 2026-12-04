@@ -47,4 +47,4 @@
 
 | ID | Decision | Options | Choice and reason | Remaining risk | Test |
 |---|---|---|---|---|---|
-| *(empty until Part A is approved and the linked tests are run)* | | | | | |
+| D-16 | One server certificate for portal, doctor and upload | (a) **one certificate, 3 SANs, one nginx key** · (b) one certificate and key per vhost | **(a).** All three names are served by the same nginx with the same key custody, so separate keys add no isolation; one renewal every 90 days instead of three. The `server` profile allows up to 4 SANs from the allow-list | If the nginx key leaks, all three names are affected and one revocation replaces them together. Acceptable: they would share fate anyway on one server | TC-01 (3/3 names), TC-03 |
