@@ -31,7 +31,33 @@
 | Compromise | Revoke the certificate and publish the CRL immediately (`revoke-cert.sh`), reissue with a **new** key, notify affected parties, and log the event. Root compromise means replacing the trust anchor everywhere |
 | Destruction | End of semester, **only on explicit team instruction** (course spec): delete CA volumes, remove the lab root from every container, and state it in the report |
 
-## 3. Open items
+## 3. Compromise playbook: revoke, reissue, notify (per key type)
+
+First step for every key: **contain within minutes** with a hold if the key is a leaf (one approver, D-27), and
+start an incident record (time, who reported, what is known). Evidence is kept, not cleaned up
+(`legal-analysis-research.md` §2).
+
+| Key | Revoke | Reissue | Notify | Test |
+|---|---|---|---|---|
+| Root CA R1 (A-01) | Cannot be revoked by anyone above it: **remove the root from every trust store** (lab containers, guide) and stop all issuance | New root ceremony, new issuing CA, re-issue **every** certificate, new pinned fingerprint (`LAB_ROOT_SHA256`) | All staff, doctors, employers (verify page shows the new root); data-protection authority if personal data is at risk | TC-23, TC-25 |
+| Issuing CA 1 (A-02, A-03) | Root ceremony revokes the issuing-CA certificate (root CRL) | New issuing CA from the root; re-issue all leaves; old leaves stop at once (chain broken) | As for the root, plus each certificate holder | TC-27, TC-25 |
+| Web server key (A-04) | `request-approval.sh revoke --cn <server> --reason keyCompromise`, two approvers, `revoke-cert.sh` | New key inside nginx, new certificate (`request-server-cert.sh`) | IT officers; patients only if interception is suspected | TC-11, TC-20 |
+| Branch device key (A-05) | Hold at once (one approver); then revoke `keyCompromise` (two) | Re-key on the device (`request-client-cert.sh --rekey`), new certificate; old key moved unread to `retired/` | Branch manager; check uploads received since the suspected time | TC-11, TC-15b, B-17 |
+| Pathologist key (A-06) | Hold at once; revoke `keyCompromise` when misuse cannot be ruled out (ethics decision §6) | New encrypted key and certificate; genuine recent reports re-signed by an on-duty pathologist | **Targeted notice** to doctors and employers who received that pathologist's reports in the exposure window (template below) | TC-14, PDF-R15 |
+| TSA key (A-07) | Revoke `keyCompromise` | New TSA key and certificate (`request-tsa-cert.sh`) | Reports timestamped after the suspected time are re-timestamped | TC-13 |
+| Approver key (A-08) | `register-approver.sh --remove <ROLE>` (ISSUING passphrase); any open approvals by that key stop counting | Holder makes a new key (`keygen`) and is re-registered | Other approvers (CA NOTICE) | APR-11, TC-15 |
+| CA passphrase (A-03) | Treat as a key compromise of that CA if the key file may also be exposed; otherwise change the passphrase in a ceremony | Re-encrypt the key with a new passphrase (ceremony) | Ceremony record | TC-27 |
+
+**Notification template (doctors and employers, pathologist key):**
+"Dhrubotara Diagnostics: please re-check reports signed by Dr <name> between <date> and <date>. Upload the PDF at
+`https://doctor.dhrubotara.test/verify`. If it does not show GREEN, ask us for a freshly signed copy. We have no
+reason to think your report was changed; this is a precaution." No patient names or results go in the notice.
+
+**Backups (proposed in Phase 8, team to confirm):** no backup of **leaf** keys (server, branch, pathologist, TSA, approver): losing one
+means a new key and certificate, never restoring the old key; backups on removable media are forbidden
+(ethics decision §8). Backup of the **CA keys** remains a team decision (open item below).
+
+## 4. Open items
 - Team: choose passphrase custody (who holds which passphrase and the backup method), then record it in the ceremony record.
 - Phase 5 (built): CRL `nextUpdate` monitoring, so that a forgotten re-sign is warned about 12 h ahead (D-14).
 - Retired device keys (`<device>/retired/`) are kept unread until the end-of-semester destruction step.

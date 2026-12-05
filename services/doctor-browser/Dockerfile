@@ -10,6 +10,8 @@ RUN apk add --no-cache bash openssl firefox-esr xvfb x11vnc novnc websockify ope
 
 # Firefox enterprise policies: lab root (path filled at runtime), no telemetry/updates/first-run pages.
 COPY policies.json /usr/lib/firefox-esr/distribution/policies.json
+# Opening http://127.0.0.1:6080/ shows the viewer at once instead of noVNC's file list.
+COPY novnc-index.html /usr/share/novnc/index.html
 COPY --chmod=755 start.sh /opt/desk/start.sh
 
 USER 10004:10004

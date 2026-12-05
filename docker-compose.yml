@@ -5,7 +5,8 @@
 #   * Both lab networks are `internal: true`: no gateway, no Internet egress,
 #     and published host ports are impossible on them.
 #   * No core service publishes a host port. Everything is exercised from lab containers.
-#     Only exception: the optional D-11 (b) viewer relay (profile "browser") on 127.0.0.1:6080.
+#     Only exceptions: the optional D-11 (b) viewer relay (profile "browser") on 127.0.0.1:6080 and the
+#     read-only dashboard relay (profile "dashboard") on 127.0.0.1:6081.
 #   * root-ca has `network_mode: none` and the `ceremony` profile, so it is never
 #     started by `docker compose up`. It only runs for a documented ceremony.
 #   * Private keys (from Phase 2) live only in named volumes (Linux filesystem),
@@ -53,10 +54,15 @@ networks:
   desk-net:
     driver: bridge
     internal: true
-  # The ONLY non-internal network, used solely so viewer-relay can publish 127.0.0.1:6080 to the host.
-  # Only viewer-relay (socat, nothing else) is attached; the browser itself has no route out.
+  # The ONLY non-internal network, used solely so the two relays can publish loopback ports to the host
+  # (viewer-relay 127.0.0.1:6080, dashboard-relay 127.0.0.1:6081). Only those socat relays are attached;
+  # the browser and the dashboard themselves have no route out.
   viewer-net:
     driver: bridge
+  # Read-only lab dashboard (profile "dashboard"): lab-dashboard <-> dashboard-relay only. Internal, no Internet.
+  dash-net:
+    driver: bridge
+    internal: true
 
 volumes:
   root-ca-state:      # root CA key (encrypted), cert, DB. Mounted ONLY in root-ca
@@ -78,6 +84,7 @@ volumes:
   approver-it1-key:   # Phase 7: IT-OFFICER-1's Ed25519 approval key (encrypted). Mounted ONLY in approver-it1
   approver-it2-key:   # Phase 7: IT-OFFICER-2's key. Mounted ONLY in approver-it2
   approver-mgr-key:   # Phase 7: LAB-MANAGER's key. Mounted ONLY in approver-mgr
+  dashboard-data:     # PUBLIC CA status copied every minute by issuing-ca (export-dashboard.sh); read by lab-dashboard
 
 services:
 
@@ -115,6 +122,7 @@ services:
       - ca-transfer:/ca/transfer
       - pki-public:/ca/public
       - approvals:/ca/approvals          # Phase 7: requests + signatures (public material)
+      - dashboard-data:/ca/dashboard     # PUBLIC status for the read-only dashboard (never the key)
       - ./pki/profiles:/pki/profiles:ro
       - ./pki/scripts:/pki/scripts:ro
     # Main process: hourly expiry / CRL-freshness check (Phase 5, R7). Needs no passphrase.
@@ -331,6 +339,48 @@ services:
       - "127.0.0.1:6080:6080"     # loopback only: not reachable from other computers
     depends_on: [doctor-browser]
     command: ["socat", "TCP-LISTEN:6080,fork,reuseaddr", "TCP:doctor-browser:6080"]
+
+  # ------------------------------------------------------------------
+  # Read-only lab dashboard (profile "dashboard"): the whole project on one site, for the team, the demo and the
+  # presentation. http://127.0.0.1:6081 on the host only. GET pages only, every mount read-only, NO CA state volume.
+  #   docker compose --profile dashboard up -d lab-dashboard dashboard-relay
+  # ------------------------------------------------------------------
+  lab-dashboard:
+    <<: *hardening
+    image: dhrubotara-lab/lab-dashboard:local
+    build:
+      context: ./services/lab-dashboard
+    profiles: ["dashboard"]
+    cap_drop: [ALL]
+    read_only: true
+    mem_limit: 96m
+    networks: [dash-net]
+    volumes:
+      - dashboard-data:/data/ca:ro          # public CA status (index, logs, expiry report)
+      - pki-public:/data/pki-public:ro      # CA certificates and CRLs (public)
+      - approvals:/data/approvals:ro        # requests, signatures, approver PUBLIC keys
+      - reports:/data/reports:ro            # signed synthetic reports (names listed)
+      - ./evidence:/data/evidence:ro        # test logs and the evidence index
+      - ./docs:/data/docs:ro                # requirements traceability
+
+  dashboard-relay:
+    <<: *hardening
+    image: dhrubotara-lab/viewer-relay:local
+    build:
+      context: ./services/doctor-browser
+      dockerfile_inline: |
+        FROM alpine:3.22
+        RUN apk add --no-cache socat
+        USER 65534:65534
+    profiles: ["dashboard"]
+    cap_drop: [ALL]
+    read_only: true
+    mem_limit: 32m
+    networks: [dash-net, viewer-net]
+    ports:
+      - "127.0.0.1:6081:6081"     # loopback only: not reachable from other computers
+    depends_on: [lab-dashboard]
+    command: ["socat", "TCP-LISTEN:6081,fork,reuseaddr", "TCP:lab-dashboard:8080"]
 
   # ------------------------------------------------------------------
   # Phase 7 (R13, D-09, D-26): one approver "PC" per role. No network at all; each holds ONLY its own key.

@@ -21,7 +21,7 @@
 # =====================================================================
 source /pki/scripts/lib.sh
 
-warn_days=30 ca_warn_days=180 crl_warn_hours=12 root_crl_warn_days=30 quiet=no
+warn_days=30 ca_warn_days=180 crl_warn_hours=12 root_crl_warn_days=30 quiet=no LOG_ON=yes
 while [ $# -gt 0 ]; do
   case "$1" in
     --warn-days)          warn_days="$2"; shift 2 ;;
@@ -29,6 +29,7 @@ while [ $# -gt 0 ]; do
     --crl-warn-hours)     crl_warn_hours="$2"; shift 2 ;;
     --root-crl-warn-days) root_crl_warn_days="$2"; shift 2 ;;
     --quiet)              quiet=yes; shift ;;       # print only non-OK lines and the summary (monitor.sh)
+    --no-log)             LOG_ON=no; shift ;;       # report only, write nothing (dashboard export, every minute)
     -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *) die "unknown argument '$1' (see --help)" ;;
   esac
@@ -58,7 +59,7 @@ report() {
   if [ "$quiet" = no ] || [ "$level" = WARN ] || [ "$level" = EXPIRED ] || [ "$level" = STALE ]; then
     printf '%-7s %-12s %-28s %-42s %s (%+dh)  [%s]\n' "$level" "$kind" "$name" "${serial:--}" "$when" "$hours" "$thr"
   fi
-  if [ "$level" != OK ]; then
+  if [ "$level" != OK ] && [ "$LOG_ON" = yes ]; then
     jq -cn --arg ts "$run_ts" --arg level "$level" --arg kind "$kind" --arg name "$name" --arg serial "$serial" \
       --arg not_after "$when" --argjson hours_left "$hours" --arg threshold "$thr" \
       '{ts:$ts, event:"expiry.check", level:$level, kind:$kind, name:$name, serial:$serial,
@@ -108,7 +109,7 @@ while IFS='|' read -r notafter serial subject; do
 done < <(awk -F'\t' '$1=="V" {print $2 "|" $4 "|" $6}' "$ISSUING_DIR/index.txt")
 
 summary="ok=$n_ok warn=$n_warn expired_or_stale=$n_bad test=$n_test"
-jq -cn --arg ts "$run_ts" --arg s "$summary" --argjson worst "$worst" \
+[ "$LOG_ON" = yes ] && jq -cn --arg ts "$run_ts" --arg s "$summary" --argjson worst "$worst" \
   '{ts:$ts, event:"expiry.summary", summary:$s, exit_code:$worst}' >> "$LOG"
 echo "SUMMARY $run_ts  $summary"
 exit "$worst"

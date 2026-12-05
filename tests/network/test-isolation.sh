@@ -52,18 +52,29 @@ done
 grep -qx root-ca <<<"$running" && fail "ISO-01 root-ca is running (must be OFF)" || pass "ISO-01 root-ca is not running (offline)"
 
 # ISO-02 -------------------------------------------------------------
-# The only allowed exception is the D-11 (b) viewer relay, profile "browser", on loopback only.
+# The only allowed exceptions are the D-11 (b) viewer relay (profile "browser") and the read-only dashboard relay
+# (profile "dashboard"), each on loopback only.
 published="$(docker ps --filter "label=com.docker.compose.project=${PROJECT}" --format '{{.Names}} {{.Ports}}' | grep -- '->' || true)"
-relay_ok='^dhrubotara-lab-viewer-relay-1 127\.0\.0\.1:6080->6080/tcp$'
+relay_ok='^(dhrubotara-lab-viewer-relay-1 127\.0\.0\.1:6080->6080/tcp|dhrubotara-lab-dashboard-relay-1 127\.0\.0\.1:6081->6081/tcp)$'
 others="$(grep -Ev "$relay_ok" <<<"$published" || true)"
 if [ -z "$published" ]; then pass "ISO-02 no host ports published"
-elif [ -z "$others" ]; then pass "ISO-02 only the D-11 viewer relay is published, on loopback: $published"
+elif [ -z "$others" ]; then pass "ISO-02 only the loopback relays are published: $(paste -sd ' ' <<<"$published")"
 else fail "ISO-02 published ports found: $others"; fi
 if docker compose --profile browser ps --status running --format '{{.Service}}' | grep -qx doctor-browser; then
   routes="$(ex doctor-browser ip route 2>/dev/null)"
   grep -q '^default' <<<"$routes" && fail "ISO-02b doctor-browser has a default route"     || pass "ISO-02b doctor-browser (D-11) has no default route"
   code="$(ex tester curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://doctor-browser:6080/vnc.html 2>/dev/null || true)"
   [ "$code" = "000" ] && pass "ISO-02c the doctor's screen viewer is not reachable from the WAN (tester: no connection)"     || fail "ISO-02c tester reached doctor-browser:6080 (HTTP $code)"
+fi
+if docker compose --profile dashboard ps --status running --format '{{.Service}}' | grep -qx lab-dashboard; then
+  routes="$(docker compose --profile dashboard exec -T lab-dashboard ip route 2>/dev/null | tr -d '\r')"
+  grep -q '^default' <<<"$routes" && fail "ISO-02d lab-dashboard has a default route" || pass "ISO-02d lab-dashboard has no default route"
+  code="$(ex tester curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://lab-dashboard:8080/ 2>/dev/null || true)"
+  [ "$code" = "000" ] && pass "ISO-02d the dashboard is not reachable from the WAN (tester: no connection)" || fail "ISO-02d tester reached lab-dashboard:8080 (HTTP $code)"
+  mounts="$(docker inspect -f '{{range .Mounts}}{{.Name}}{{.Source}}:{{.RW}} {{end}}' dhrubotara-lab-lab-dashboard-1 2>/dev/null)"
+  if grep -Eq 'issuing-ca-state|root-ca-state|nginx-tls|pdf-signing-keys|tsa-state|approver-|branch-0' <<<"$mounts"; then fail "ISO-02d dashboard mounts a key volume: $mounts"
+  elif grep -q ':true' <<<"$mounts"; then fail "ISO-02d dashboard has a writable mount: $mounts"
+  else pass "ISO-02d dashboard mounts only public data, all read-only (no CA state, no key volume)"; fi
 fi
 
 # ISO-03 -------------------------------------------------------------

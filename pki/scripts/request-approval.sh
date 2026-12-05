@@ -55,6 +55,7 @@ case "$channel" in in-person|phone|email|video|ticket) ;; *) die "--channel must
 [ -n "$why" ] && [ ${#why} -le 200 ] || die "--why is required (at most 200 characters)."
 [ -s "$ISSUING_DIR/certs/issuing-ca.cert.pem" ] || die "issuing CA not installed yet."
 mkdir -p "$APPROVALS_DIR/requests" "$APPROVALS_DIR/signatures"
+chmod 755 "$APPROVALS_DIR/requests" "$APPROVALS_DIR/signatures"   # public material; read by the read-only dashboard
 
 db="$ISSUING_DIR/index.txt"
 status_of() { awk -F'\t' -v s="$1" '$4==s {print $1 "|" $3}' "$db"; }

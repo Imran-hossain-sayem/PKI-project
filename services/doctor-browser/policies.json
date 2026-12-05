@@ -1,7 +1,7 @@
 {
   "policies": {
     "Certificates": { "Install": ["/tmp/lab-trust/dhrubotara-lab-root.pem"] },
-    "Homepage": { "URL": "https://doctor.dhrubotara.test/verify", "StartPage": "homepage", "Locked": false },
+    "Homepage": { "URL": "https://portal.dhrubotara.test/", "StartPage": "homepage", "Locked": false },
     "OverrideFirstRunPage": "",
     "OverridePostUpdatePage": "",
     "DisableTelemetry": true,

@@ -40,10 +40,73 @@ def healthz() -> dict:
     return {"service": "portal-app", "status": "ok", "phase": 6}
 
 
+HOME = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dhrubotara Diagnostics (lab)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/verify.css"></head><body>
+<h1>Dhrubotara Diagnostics</h1>
+<p class="lab">Fictional laboratory, CSE487 lab exercise. Every report and name here is synthetic.</p>
+
+<h2>Patients: download your report</h2>
+<p>Each report is signed by the pathologist who approved it. In the real portal you would log in first.</p>
+<ul>{reports}</ul>
+
+<h2>Doctors and employers: is this report genuine?</h2>
+<p>Got a report by e-mail or a messaging app? Check it in one step, no software needed.</p>
+<p><a class="button" href="/verify">Check a report</a></p>
+
+<h2>Is this website really Dhrubotara's?</h2>
+<p>Look for the <b>padlock</b> next to the address. It means the connection is encrypted and the site showed a
+certificate (an "ID card") issued by Dhrubotara's own certificate authority. If your browser ever shows a
+warning on this site, <b>do not click through it</b>: call the lab.</p>
+<p><small>Lab root certificate fingerprint (SHA-256), to compare with the one in the doctor's guide:<br>
+<code>{root_fp}</code></small></p>
+
+<h2>Certificate information (public)</h2>
+<table>
+<tr><th>Root CA certificate</th><td><a href="http://ca.dhrubotara.test/certs/root-ca.crt">root-ca.crt</a></td></tr>
+<tr><th>Issuing CA certificate</th><td><a href="http://ca.dhrubotara.test/certs/issuing-ca.crt">issuing-ca.crt</a></td></tr>
+<tr><th>Revocation list (CRL)</th><td><a href="http://ca.dhrubotara.test/crl/issuing-ca.crl">issuing-ca.crl</a></td></tr>
+{crl_rows}
+</table>
+
+<h2>Branch uploads</h2>
+<p><code>https://upload.dhrubotara.test</code> accepts uploads only from branch PCs that hold their own device
+certificate. Front-desk staff do not need to do anything; the PC proves who it is.</p>
+</body></html>"""
+
+
+def crl_rows() -> str:
+    """Public CRL facts for the home page. Never fails the page: any problem is shown, not hidden."""
+    try:
+        from cryptography import x509
+        from cryptography.x509.oid import ExtensionOID
+        with open(f"{reportcheck.PUB}/crl/issuing-ca.crl.pem", "rb") as f:
+            crl = x509.load_pem_x509_crl(f.read())
+        num = crl.extensions.get_extension_for_oid(ExtensionOID.CRL_NUMBER).value.crl_number
+        nxt = crl.next_update_utc
+        state = "fresh" if nxt > datetime.now(timezone.utc) else "STALE: uploads are refused until it is re-signed"
+        rows = [("CRL number", f"0x{num:X}"),
+                ("Last update", crl.last_update_utc.strftime("%Y-%m-%d %H:%M UTC")),
+                ("Next update", nxt.strftime("%Y-%m-%d %H:%M UTC") + f" ({state})"),
+                ("Certificates revoked or on hold", str(len(list(crl))))]
+    except Exception as e:  # noqa: BLE001  (shown to the reader, not swallowed)
+        rows = [("CRL status", f"could not be read ({type(e).__name__})")]
+    return "".join(f"<tr><th>{html.escape(k)}</th><td>{html.escape(v)}</td></tr>" for k, v in rows)
+
+
 @app.get("/")
-def index(request: Request) -> dict:
-    return {"service": "portal-app", "host": request.headers.get("host", ""),
-            "message": "Fictional organization, synthetic data only. Doctors: check a report at /verify"}
+def index(request: Request):
+    if "application/json" in request.headers.get("accept", ""):
+        return {"service": "portal-app", "host": request.headers.get("host", ""),
+                "message": "Fictional organization, synthetic data only. Doctors: check a report at /verify"}
+    try:
+        names = sorted(n[:-4] for n in os.listdir(f"{REPORTS}/signed") if ID_RE.match(n[:-4]) and n.endswith(".pdf"))
+    except OSError:
+        names = []
+    reports = "".join(f'<li><a href="/reports/{n}.pdf">Report {n}</a> (PDF, signed)</li>' for n in names)         or "<li>No reports have been signed yet.</li>"
+    page = HOME.format(reports=reports, root_fp=html.escape(os.environ.get("LAB_ROOT_SHA256", "(not set)")),
+                       crl_rows=crl_rows())
+    return HTMLResponse(page)
 
 
 @app.get("/reports/{name}")
@@ -85,7 +148,10 @@ CSS = """body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;
 .box{border-radius:8px;padding:1rem 1.2rem;margin:1rem 0;border:2px solid}
 .GREEN{background:#e7f6ec;border-color:#1e7b3a}.RED{background:#fdeaea;border-color:#b3261e}
 .AMBER{background:#fff4dc;border-color:#9a6700}.v{font-size:1.4rem;font-weight:700}
-small{color:#555}"""
+small{color:#555}.lab{background:#eef3fb;padding:.4rem .7rem;border-radius:6px}
+h2{margin-top:1.6rem;font-size:1.15rem}code{word-break:break-all}
+table{border-collapse:collapse}th,td{text-align:left;padding:.25rem .8rem .25rem 0;vertical-align:top}
+.button{display:inline-block;background:#1e5aa8;color:#fff;padding:.5rem 1rem;border-radius:6px;text-decoration:none}"""
 
 
 @app.get("/static/verify.css")

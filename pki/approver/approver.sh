@@ -24,7 +24,7 @@ cmd="${1:-}"; [ $# -gt 0 ] && shift
 case "$cmd" in
   keygen)
     [ -e "$KEYDIR/key.pem" ] && die "$ROLE already has a key. (To replace it, the team must first remove $ROLE from the registry.)"
-    mkdir -p "$X/keys"
+    mkdir -p "$X/keys"; chmod 755 "$X/keys"           # public keys only (the private key stays in $KEYDIR)
     say "Creating the approval key for $ROLE. OpenSSL asks for YOUR APPROVER PASSWORD twice (at least 12 characters)."
     openssl genpkey -algorithm ed25519 -aes-256-cbc -out "$KEYDIR/key.pem.new" \
       || { rm -f "$KEYDIR/key.pem.new"; die "key generation failed (passwords did not match?). Nothing kept; run keygen again."; }
@@ -69,7 +69,7 @@ EOF
     printf '\n    Did you complete the call-back and do you approve this exact request? Type YES to sign: '
     read -r ans; ans="$(printf '%s' "$ans" | tr -d '[:space:]' | tr 'a-z' 'A-Z')"
     [ "$ans" = YES ] || die "not approved. Nothing was signed."
-    mkdir -p "$X/signatures"
+    mkdir -p "$X/signatures"; chmod 755 "$X/signatures"
     say "Signing with the $ROLE key: enter YOUR APPROVER PASSWORD."
     ok=no
     for i in 1 2 3; do
