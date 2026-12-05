@@ -13,7 +13,7 @@ Label every screenshot and log extract **E-01, E-02, …** (course spec §6) and
 
 | Evidence ID | Test ID | Date captured | Captured by | File | Description |
 |---|---|---|---|---|---|
-| E-01 | TC-24 | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/TC-24-isolation-20261205T081451Z.log` | Lab isolation ISO-01..11 incl. ISO-02b/c: 45 pass, 0 fail |
+| E-01 | TC-24 | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/TC-24-isolation-20261205T113003Z.log` | Lab isolation ISO-01..11 incl. ISO-02b/c (doctor browser), ISO-02d (dashboard), ISO-02e (lab-probe): 49 pass, 0 fail |
 | E-02 | TC-23 | 2026-12-04 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/TC-23-root-offline-20261204T182224Z.log` | Root CA offline, no network: 7/7 |
 | E-03 | TC-25 | 2026-12-04 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/TC-25-ca-hierarchy-20261204T182238Z.log` | CA hierarchy published, chain and pinned root: 6/6 |
 | E-04 | TC-26 | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/PRF-profiles-dryrun-20261205T081447Z.log` | Certificate profiles and policy checker (throwaway CA): 30/30 |

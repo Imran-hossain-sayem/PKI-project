@@ -86,6 +86,7 @@ volumes:
   approver-mgr-key:   # Phase 7: LAB-MANAGER's key. Mounted ONLY in approver-mgr
   dashboard-data:     # PUBLIC CA status copied every minute by issuing-ca (export-dashboard.sh); read by lab-dashboard
   audit-state:        # X4: issuance auditor's append-only, hash-chained log and alerts. Mounted rw ONLY in issuance-auditor
+  probe-state:        # lab-probe's health.json (TLS handshake results, public). Mounted rw ONLY in lab-probe
 
 services:
 
@@ -380,11 +381,29 @@ services:
     volumes:
       - dashboard-data:/data/ca:ro          # public CA status (index, logs, expiry report)
       - audit-state:/data/audit:ro          # X4 issuance-auditor log and alerts
+      - probe-state:/data/probe:ro          # lab-probe service health (TLS handshakes from the WAN)
       - pki-public:/data/pki-public:ro      # CA certificates and CRLs (public)
       - approvals:/data/approvals:ro        # requests, signatures, approver PUBLIC keys
       - reports:/data/reports:ro            # signed synthetic reports (names listed)
       - ./evidence:/data/evidence:ro        # test logs and the evidence index
       - ./docs:/data/docs:ro                # requirements traceability
+
+  # Synthetic service monitor for the dashboard: real TLS handshakes from the branch WAN every minute
+  # (handshakes only: no HTTP request, so nothing is added to nginx's access log; no client key or certificate).
+  lab-probe:
+    <<: [*hardening, *client-image]
+    profiles: ["dashboard"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 64m
+    networks: [wan-net]
+    environment: *lab-root
+    volumes:
+      - probe-state:/probe                  # health.json (its only writable place)
+      - pki-public:/pub:ro                  # PUBLIC lab root certificate (fingerprint-checked)
+      - ./services/lab-probe:/opt/probe:ro
+    command: ["python3", "/opt/probe/probe.py"]
 
   dashboard-relay:
     <<: *hardening

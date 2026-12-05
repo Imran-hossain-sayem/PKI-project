@@ -76,6 +76,17 @@ if docker compose --profile dashboard ps --status running --format '{{.Service}}
   elif grep -q ':true' <<<"$mounts"; then fail "ISO-02d dashboard has a writable mount: $mounts"
   else pass "ISO-02d dashboard mounts only public data, all read-only (no CA state, no key volume)"; fi
 fi
+if docker compose --profile dashboard ps --status running --format '{{.Service}}' | grep -qx lab-probe; then
+  routes="$(docker compose --profile dashboard exec -T lab-probe ip route 2>/dev/null | tr -d '\r')"
+  grep -q '^default' <<<"$routes" && fail "ISO-02e lab-probe has a default route" || pass "ISO-02e lab-probe has no default route"
+  nets="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' dhrubotara-lab-lab-probe-1 2>/dev/null | xargs)"
+  [ "$nets" = "dhrubotara-lab_wan-net" ] && pass "ISO-02e lab-probe is only on the branch WAN (like a branch PC)" || fail "ISO-02e lab-probe networks: $nets"
+  mounts="$(docker inspect -f '{{range .Mounts}}{{.Name}}{{.Source}}:{{.RW}} {{end}}' dhrubotara-lab-lab-probe-1 2>/dev/null)"
+  writable="$(tr ' ' '\n' <<<"$mounts" | grep ':true$' | grep -v 'probe-state' || true)"
+  if grep -Eq 'issuing-ca-state|root-ca-state|nginx-tls|pdf-signing-keys|tsa-state|approver-|branch-0' <<<"$mounts"; then fail "ISO-02e lab-probe mounts a key volume: $mounts"
+  elif [ -n "$writable" ]; then fail "ISO-02e lab-probe has a writable mount besides probe-state: $writable"
+  else pass "ISO-02e lab-probe holds no key or client certificate; writes only its own probe-state"; fi
+fi
 
 # ISO-03 -------------------------------------------------------------
 for s in $CORE; do
