@@ -736,7 +736,7 @@ def comms_page() -> str:
             + panel("Handshake time", chart, "includes starting the TLS client; one sample a minute")
             + panel("TLS policy (nginx)", policy, "docs/tls-policy.md")
             + panel("Branch device certificates (mTLS)", table(["Device", "Type", "Status", "Expires", "Revocation reason"], br, raw=True))
-            + panel("Tests", tests_table(["TC-01", "TC-02", "TC-03", "TC-06", "TC-07", "TC-08", "TC-09", "TC-10", "TC-17", "TC-18", "TC-19", "TC-21", "TC-24"]), wide=True))
+            + panel("Tests", tests_table(["TC-01", "TC-02", "TC-03", "TC-06", "TC-07", "TC-08", "TC-09", "TC-10", "TC-17", "TC-18", "TC-19", "TC-21", "TC-24", "TC-X3"]), wide=True))
 
 
 def signatures_page() -> str:
@@ -818,7 +818,7 @@ def evidence_page() -> str:
     rq_rows = [[f"<b>{E(r['id'])}</b>", E(r["name"]), E(r["status"])] for r in reqs]
     gallery = ('<div class="gallery">' + "".join(f'<figure><a href="/screenshots/{E(s)}"><img src="/screenshots/{E(s)}" alt="{E(s)}" loading="lazy"></a>'
                                                  f'<figcaption>{E(s)}</figcaption></figure>' for s in shots) + "</div>") if shots else \
-        '<p class="muted">No screenshots yet. Save them as <code>evidence/screenshots/E-30-portal-padlock.png</code> (next free E-ID) and they appear here.</p>'
+        '<p class="muted">No screenshots yet. Save them as <code>evidence/screenshots/E-NN-short-name.png</code> (NN = the next free E-ID in evidence/README.md) and they appear here.</p>'
     checks = sum((e["pass"] or 0) for e in ev)
     return ('<div class="kpis">' + kpi("Test cases", str(len(tc)), "in the test plan", "info")
             + kpi("Passed", str(n("PASS")), "run and observed", "ok") + kpi("Pending", str(n("PENDING")), "not yet run", "warn" if n("PENDING") else "ok")
