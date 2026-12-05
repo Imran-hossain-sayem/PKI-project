@@ -74,6 +74,10 @@ volumes:
   reports:            # synthetic report PDFs: unsigned/ (signer) and signed/ (portal serves read-only)
   tsa-state:          # TSA service key (0600) + certificate + serial (Phase 6, D-22). Mounted ONLY in tsa
   doctor-inbox:       # TC-22: the two report files the tester checks (public, synthetic)
+  approvals:          # Phase 7: approval requests, approver PUBLIC keys and signatures (no secrets)
+  approver-it1-key:   # Phase 7: IT-OFFICER-1's Ed25519 approval key (encrypted). Mounted ONLY in approver-it1
+  approver-it2-key:   # Phase 7: IT-OFFICER-2's key. Mounted ONLY in approver-it2
+  approver-mgr-key:   # Phase 7: LAB-MANAGER's key. Mounted ONLY in approver-mgr
 
 services:
 
@@ -110,6 +114,7 @@ services:
       - issuing-ca-state:/ca/issuing
       - ca-transfer:/ca/transfer
       - pki-public:/ca/public
+      - approvals:/ca/approvals          # Phase 7: requests + signatures (public material)
       - ./pki/profiles:/pki/profiles:ro
       - ./pki/scripts:/pki/scripts:ro
     # Main process: hourly expiry / CRL-freshness check (Phase 5, R7). Needs no passphrase.
@@ -326,3 +331,43 @@ services:
       - "127.0.0.1:6080:6080"     # loopback only: not reachable from other computers
     depends_on: [doctor-browser]
     command: ["socat", "TCP-LISTEN:6080,fork,reuseaddr", "TCP:doctor-browser:6080"]
+
+  # ------------------------------------------------------------------
+  # Phase 7 (R13, D-09, D-26): one approver "PC" per role. No network at all; each holds ONLY its own key.
+  #   docker compose run --rm approver-it1 keygen | list | approve REQ-...
+  # ------------------------------------------------------------------
+  approver-it1: &approver
+    <<: [*hardening, *pki-image]
+    profiles: ["approvals"]
+    network_mode: none
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    stdin_open: true
+    tty: true
+    mem_limit: 64m
+    environment:
+      APPROVER_ROLE: IT-OFFICER-1
+    volumes:
+      - approver-it1-key:/approver
+      - approvals:/approvals
+      - ./pki/approver:/opt/approver:ro
+    entrypoint: ["bash", "/opt/approver/approver.sh"]
+
+  approver-it2:
+    <<: *approver
+    environment:
+      APPROVER_ROLE: IT-OFFICER-2
+    volumes:
+      - approver-it2-key:/approver
+      - approvals:/approvals
+      - ./pki/approver:/opt/approver:ro
+
+  approver-mgr:
+    <<: *approver
+    environment:
+      APPROVER_ROLE: LAB-MANAGER
+    volumes:
+      - approver-mgr-key:/approver
+      - approvals:/approvals
+      - ./pki/approver:/opt/approver:ro

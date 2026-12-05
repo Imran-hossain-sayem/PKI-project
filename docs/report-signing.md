@@ -4,6 +4,9 @@ Decisions: D-07 one certificate per pathologist · D-22 lab TSA · D-23 encrypte
 signing · D-24 doctors check at a verify page · D-25 revoked-signer rule depends on the reason.
 Doctors use [doctor-verification-guide.md](doctor-verification-guide.md).
 
+> **From Phase 7 (R13):** every issue, revoke, hold and release needs an approved request first. The `issue-cert.sh` /
+> `revoke-cert.sh` commands in this document now take only `--approval REQ-...`; see [approvals.md](approvals.md).
+
 ## Components
 
 | Part | Where | What it holds |

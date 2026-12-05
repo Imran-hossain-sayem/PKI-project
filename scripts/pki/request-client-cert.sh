@@ -20,6 +20,8 @@
 # Next (STUDENT, ISSUING passphrase), one line in PowerShell:
 #   docker compose exec issuing-ca bash /pki/scripts/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/BR-01.csr.pem --cn BR-01
 #   (BR-90 only: add --test-expired)
+# NOTE (Phase 7): issue-cert.sh / revoke-cert.sh now need an approved request (--approval REQ-...);
+# the commands above show how this step was run before Phase 7. See docs/approvals.md.
 # =====================================================================
 set -euo pipefail
 export MSYS_NO_PATHCONV=1

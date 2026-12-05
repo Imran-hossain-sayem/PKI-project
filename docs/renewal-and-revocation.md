@@ -4,6 +4,9 @@ Applies to certificates from **Dhrubotara Lab Issuing CA 1**. Policy: [certifica
 Decisions: D-05 (fail closed), D-14 (CRL re-signed by a person every ≤ 48 h), D-19 (CRL watcher), D-20 (no session
 resumption), D-21 (short test CRL).
 
+> **From Phase 7 (R13):** every issue, revoke, hold and release needs an approved request first. The `issue-cert.sh` /
+> `revoke-cert.sh` commands in this document now take only `--approval REQ-...`; see [approvals.md](approvals.md).
+
 Commands marked **(student)** ask for the ISSUING passphrase. Run them yourself in **PowerShell**, from the project folder,
 without `-T`. Everything else runs in **Git Bash** from the project folder and needs no passphrase.
 

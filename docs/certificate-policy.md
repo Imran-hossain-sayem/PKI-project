@@ -48,8 +48,11 @@ All subjects begin `C=BD, O=Dhrubotara Diagnostics Ltd (Lab)`. Leaf keys must be
 8. **Reserved test identities `BR-90`..`BR-99`** (D-17) exist only for negative tests. Only for them, `--test-expired` issues a
    certificate that is already expired (valid from 2 days ago to 1 day ago). The script refuses this option for any other name
    (REH-09d), and logs it (`test_expired=yes`). They are never installed on a real branch device.
-9. **Planned (Phase 7, R13, D-09):** two signed approvals from two different registered roles before step 7. Missing or duplicate
-   approvals mean refusal plus an alert.
+9. **Two signed approvals (Phase 7, R13, D-09, D-26):** every issuance needs an approval request (`request-approval.sh`) signed
+   by two different registered approvers (IT-OFFICER-1, IT-OFFICER-2, LAB-MANAGER), never by the requester. The profile, names,
+   days and exact CSR come from the signed request. Missing, forged, reused, expired or self-approvals, a changed CSR or an
+   altered approver registry mean refusal **before** the passphrase prompt, plus a SECURITY ALERT. Revocation needs two approvals;
+   a reversible **hold** needs one (D-27). There is no operation that exports a private key. Runbook: [approvals.md](approvals.md).
 
 Every issuance **and every refusal** is appended to the CA event log (`/ca/issuing/log/ca-events.jsonl`), with time, operator,
 profile, subject, serial and fingerprint, and never any key material.
@@ -60,7 +63,7 @@ profile, subject, serial and fingerprint, and never any key material.
 - Public material crosses between the root and the issuing CA only through the `ca-transfer` volume, which acts as removable media.
   Each side checks the other's fingerprint against the written record before trusting it.
 - Roles: **CA operator** (runs CA scripts), **witness / second approver**, **requester** (service owner or branch manager).
-  The operator may not approve their own request (Phase 7).
+  The requester never approves their own request; approvers are registered in a list signed by the issuing CA (D-28).
 
 ## 6. Revocation and status (R7)
 - **CRL** published at `http://ca.dhrubotara.test/crl/issuing-ca.crl` (DER) with PEM copies. Signed data, so plain HTTP is
@@ -83,5 +86,6 @@ that no other service mounts (TC-23). Service and branch keys are unencrypted so
 ## 8. Known limitations (lab)
 - Software keys, not an HSM or token (extension X2 not selected). Root "offline" means *no network interface and not running*,
   not an air-gapped machine.
-- One person can currently issue a certificate if they know the issuing passphrase. Dual approval arrives in Phase 7.
+- Dual approval (Phase 7) is enforced by the CA scripts. Someone with administrator rights on the Docker host could still change
+  those scripts; preventing that needs an HSM and a separate registration authority (residual risk, see threat-model.md).
 - No OCSP unless extension X6 is built. Clients that don't fetch CRLs (e.g. a browser) don't see revocations.

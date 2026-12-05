@@ -11,6 +11,8 @@
 # Then: bash scripts/pki/deploy-signing-cert.sh PATH-01
 #
 # Only the CSR (public) is copied. The key stays in the pdf-signing-keys volume and is never read here.
+# NOTE (Phase 7): issue-cert.sh / revoke-cert.sh now need an approved request (--approval REQ-...);
+# the commands above show how this step was run before Phase 7. See docs/approvals.md.
 # =====================================================================
 set -euo pipefail
 export MSYS_NO_PATHCONV=1

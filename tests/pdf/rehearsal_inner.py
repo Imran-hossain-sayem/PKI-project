@@ -237,6 +237,9 @@ ok(r.returncode != 0 and "REVOKED" in r.stderr and not os.path.exists(f"{REP}/si
 raw_sign(f"{SIGN}/PATH-03/key.pem", f"{SIGN}/PATH-03/cert.pem", ["iss.pem"], f"{REP}/unsigned/R-0004.pdf", "after-revocation.pdf")
 expect("PDF-R10 PATH-03 signs AFTER its revocation (tool bypassed): TSA time is after revocation",
        "after-revocation.pdf", "RED", "signer_revoked_before_signing")
+# Phase 7, D-27: a pathologist certificate ON HOLD (one approver, reversible) -> AMBER "temporarily on hold"
+write_crls(revoked=[(ld("PATH-01.pem"), ReasonFlags.certificate_hold, dt.datetime.now(dt.timezone.utc))])
+expect("PDF-R15 PATH-01 certificate ON HOLD (Phase 7, D-27): R-0001", f"{REP}/signed/R-0001.pdf", "AMBER", "signer_on_hold")
 
 # ---------------------------------------------------------------- status unknown (TC-21 PDF part) and pinning
 write_crls(issuing_valid=dt.timedelta(seconds=2))

@@ -92,7 +92,8 @@ Then sign the ceremony record (operator and witness) and add a build-log entry w
 |---|---|---|
 | At least every 48 h, and after every revocation | `docker compose exec issuing-ca bash /pki/scripts/gen-crl.sh` | issuing |
 | Every ≤ 6 months (root CRL `nextUpdate` is 180 days) | `docker compose run --rm root-ca bash /pki/scripts/root-gen-crl.sh`, then `docker compose exec issuing-ca bash /pki/scripts/publish.sh` | root |
-| Issue a certificate (Phases 3–6) | `docker compose exec issuing-ca bash /pki/scripts/issue-cert.sh --help` | issuing |
+| Issue / revoke / hold a certificate (from Phase 7: approved request first, [approvals.md](../approvals.md)) | `docker compose exec issuing-ca bash /pki/scripts/issue-cert.sh --approval REQ-...` | issuing |
+| Add or remove an approver | `docker compose exec issuing-ca bash /pki/scripts/register-approver.sh --add ROLE` | issuing |
 
 ## If something goes wrong
 

@@ -103,15 +103,35 @@ step REH-08 '' bash $S/gen-crl.sh
 [ -s /ca/public/crl/issuing-ca.crl ] && [ "$(grep -c 'BEGIN X509 CRL' /ca/public/crl/crl-bundle.pem)" = 2 ] \
   && pass "REH-08 gen-crl: issuing CRL published; bundle has root + issuing CRL" || fail "REH-08 gen-crl"
 
+# Phase 7: from here on every issue/revoke goes through the approval gate (D-09). Two THROWAWAY approver keys
+# (unencrypted, rehearsal only) are registered, and approve2 makes a request and signs it with both.
+# The approval workflow itself is tested in tests/ai-social-engineering/test-approvals-rehearsal.sh.
+mkdir -p /ca/approvals/keys /ca/approvals/signatures /tmp/apr
+for r in IT-OFFICER-1 IT-OFFICER-2; do
+  /usr/bin/openssl genpkey -algorithm ed25519 -out /tmp/apr/$r.key
+  /usr/bin/openssl pkey -in /tmp/apr/$r.key -pubout -out /ca/approvals/keys/$r.pub.pem; done
+a8() { /usr/bin/openssl pkey -pubin -in /ca/approvals/keys/$1.pub.pem -outform DER | sha256sum | cut -c57-64; }
+step REH-APR "$(a8 IT-OFFICER-1)\n$(a8 IT-OFFICER-2)\n" bash $S/register-approver.sh --add IT-OFFICER-1 --add IT-OFFICER-2
+approve2() {   # approve2 <name> <request-approval.sh args...>  -> sets APPROVAL (empty if the request was refused)
+  local n="$1" out; shift
+  out="$(step "$n-request" '' bash $S/request-approval.sh "$@" --requested-by rehearsal --channel in-person --why rehearsal)"
+  echo "$out"; APPROVAL="$(grep -o 'REQ-[0-9]\{8\}T[0-9]\{6\}Z-[0-9a-f]\{6\}' <<<"$out" | tail -n1)"
+  [ -n "$APPROVAL" ] || return 0
+  for r in IT-OFFICER-1 IT-OFFICER-2; do
+    /usr/bin/openssl pkeyutl -sign -inkey /tmp/apr/$r.key -rawin -in /ca/approvals/requests/$APPROVAL.json \
+      -out /ca/approvals/signatures/$APPROVAL.$r.sig; done; }
+
 # REH-09 issue a server and a branch certificate (keys made in a "requester" dir, like nginx/branch would)
 cd /tmp/w
 /usr/bin/openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out srv.key 2>/dev/null
 /usr/bin/openssl req -new -key srv.key -subj "/CN=x" -out /ca/issuing/requests/portal.csr.pem
 /usr/bin/openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out br.key 2>/dev/null
 /usr/bin/openssl req -new -key br.key -subj "/CN=x" -out /ca/issuing/requests/br-01.csr.pem
-step REH-09a 'y\ny\n' bash $S/issue-cert.sh --profile server --csr /ca/issuing/requests/portal.csr.pem \
+approve2 REH-09a issue --profile server --csr /ca/issuing/requests/portal.csr.pem \
   --cn portal.dhrubotara.test --san portal.dhrubotara.test --san doctor.dhrubotara.test
-step REH-09b 'y\ny\n' bash $S/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/br-01.csr.pem --cn BR-01
+step REH-09a 'y\ny\n' bash $S/issue-cert.sh --approval "$APPROVAL"
+approve2 REH-09b issue --profile branch-client --csr /ca/issuing/requests/br-01.csr.pem --cn BR-01
+step REH-09b 'y\ny\n' bash $S/issue-cert.sh --approval "$APPROVAL"
 chain=/ca/issuing/certs/ca-chain.pem
 /usr/bin/openssl verify -CAfile $chain -purpose sslserver -verify_hostname doctor.dhrubotara.test /ca/issuing/issued/portal.dhrubotara.test.cert.pem >/dev/null 2>&1 \
   && /usr/bin/openssl verify -CAfile $chain -purpose sslclient /ca/issuing/issued/BR-01.cert.pem >/dev/null 2>&1 \
@@ -119,21 +139,23 @@ chain=/ca/issuing/certs/ca-chain.pem
 
 # REH-09c --test-expired: allowed only for reserved test identities BR-90..BR-99; result is expired
 /usr/bin/openssl req -new -key br.key -subj "/CN=x" -out /ca/issuing/requests/br-90.csr.pem
-step REH-09c 'y\ny\n' bash $S/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/br-90.csr.pem --cn BR-90 --test-expired
+approve2 REH-09c issue --profile branch-client --csr /ca/issuing/requests/br-90.csr.pem --cn BR-90 --test-expired
+step REH-09c 'y\ny\n' bash $S/issue-cert.sh --approval "$APPROVAL"
 e90="$(/usr/bin/openssl verify -CAfile $chain -purpose sslclient /ca/issuing/issued/BR-90.cert.pem 2>&1)"
 grep -q 'certificate has expired' <<<"$e90" \
   && /usr/bin/openssl verify -no_check_time -CAfile $chain -purpose sslclient /ca/issuing/issued/BR-90.cert.pem >/dev/null 2>&1 \
   && jq -e 'select(.action=="issue" and .result=="ok" and .cn=="BR-90" and .test_expired=="yes")' /ca/issuing/log/ca-events.jsonl >/dev/null \
   && pass "REH-09c --test-expired BR-90: issued already expired, valid in every other respect, logged test_expired=yes" || fail "REH-09c test-expired: $e90"
-step REH-09d 'y\ny\n' bash $S/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/br-01.csr.pem --cn BR-02 --test-expired \
+approve2 REH-09d issue --profile branch-client --csr /ca/issuing/requests/br-01.csr.pem --cn BR-02 --test-expired
+step REH-09d 'y\ny\n' bash $S/issue-cert.sh --approval "$APPROVAL" \
   && fail "REH-09d --test-expired accepted for a real branch id" \
-  || { [ ! -e /ca/issuing/issued/BR-02.cert.pem ] && pass "REH-09d --test-expired refused for real branch id BR-02; nothing issued" || fail "REH-09d BR-02 issued"; }
+  || { [ ! -e /ca/issuing/issued/BR-02.cert.pem ] && pass "REH-09d --test-expired refused for real branch id BR-02 (even when approved); nothing issued" || fail "REH-09d BR-02 issued"; }
 
-# REH-10 refused request is logged and never reaches the CA key
-step REH-10 'y\ny\n' bash $S/issue-cert.sh --profile server --csr /ca/issuing/requests/portal.csr.pem \
-  --cn wrong.dhrubotara.test --san wrong.dhrubotara.test && fail "REH-10 out-of-policy request issued" \
-  || { jq -e 'select(.action=="issue" and .result=="refused")' /ca/issuing/log/ca-events.jsonl >/dev/null \
-       && pass "REH-10 out-of-policy SAN refused before signing; refusal logged" || fail "REH-10 refusal not logged"; }
+# REH-10 out-of-policy request: refused when it is requested (never reaches approvers or the CA key), logged
+approve2 REH-10 issue --profile server --csr /ca/issuing/requests/portal.csr.pem --cn wrong.dhrubotara.test --san wrong.dhrubotara.test
+[ -z "$APPROVAL" ] && [ ! -e /ca/issuing/issued/wrong.dhrubotara.test.cert.pem ] \
+  && jq -e 'select(.action=="approval_request" and .result=="refused" and .cn=="wrong.dhrubotara.test")' /ca/issuing/log/ca-events.jsonl >/dev/null \
+  && pass "REH-10 out-of-policy SAN refused at request time (before approval and signing); refusal logged" || fail "REH-10"
 
 # REH-11 root CRL ceremony + import on publish
 before="$(/usr/bin/openssl crl -in /ca/public/crl/root-ca.crl.pem -noout -crlnumber)"
@@ -145,12 +167,13 @@ after="$(/usr/bin/openssl crl -in /ca/public/crl/root-ca.crl.pem -noout -crlnumb
 # ---------------- Phase 5: revocation, short test CRL, expiry checker ----------------
 # REH-13 revoke-cert.sh: operator does not type YES -> nothing revoked
 br01="$(/usr/bin/openssl x509 -in /ca/issuing/issued/BR-01.cert.pem -noout -serial | cut -d= -f2)"
-step REH-13a 'no\n' bash $S/revoke-cert.sh --cn BR-01 --reason keyCompromise
+approve2 REH-13 revoke --cn BR-01 --reason keyCompromise
+step REH-13a 'no\n' bash $S/revoke-cert.sh --approval "$APPROVAL"
 [ "$(awk -F'\t' -v s="$br01" '$4==s {print $1}' /ca/issuing/index.txt)" = V ] \
   && pass "REH-13a revoke without YES: nothing revoked (BR-01 still V)" || fail "REH-13a revoked without confirmation"
 # REH-13b revoke BR-01 by name: DB shows R with the reason, new CRL lists it, published bundle carries it
 crlbefore="$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -noout -crlnumber)"
-step REH-13b 'YES\n' bash $S/revoke-cert.sh --cn BR-01 --reason keyCompromise
+step REH-13b 'YES\n' bash $S/revoke-cert.sh --approval "$APPROVAL"   # same approval: 13a used nothing
 crltext="$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -noout -text)"
 [ "$(awk -F'\t' -v s="$br01" '$4==s {print $1}' /ca/issuing/index.txt)" = R ] \
   && grep -q "Serial Number: $br01" <<<"$crltext" && grep -q 'Key Compromise' <<<"$crltext" \
@@ -163,9 +186,12 @@ crltext="$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -noout -te
 v="$(/usr/bin/openssl verify -crl_check_all -CAfile /ca/public/certs/ca-chain.pem -CRLfile /ca/public/crl/crl-bundle.pem -purpose sslclient /ca/issuing/issued/BR-01.cert.pem 2>&1)"
 grep -q 'certificate revoked' <<<"$v" && pass "REH-13c OpenSSL CRL check on revoked BR-01: 'certificate revoked'" || fail "REH-13c: $v"
 # REH-13d refusals: revoke again, unknown serial, CA certificate cannot be revoked here; refusals logged
-step REH-13d1 'YES\n' bash $S/revoke-cert.sh --serial "$br01" --reason superseded && r1=bad || r1=ok
-step REH-13d2 'YES\n' bash $S/revoke-cert.sh --serial 00DEADBEEF --reason superseded && r2=bad || r2=ok
-step REH-13d3 'YES\n' bash $S/revoke-cert.sh --cn BR-01 --reason badReason && r3=bad || r3=ok
+approve2 REH-13d1 revoke --serial "$br01" --reason superseded
+step REH-13d1 'YES\n' bash $S/revoke-cert.sh --approval "$APPROVAL" && r1=bad || r1=ok
+approve2 REH-13d2 revoke --serial 00DEADBEEF --reason superseded
+step REH-13d2 'YES\n' bash $S/revoke-cert.sh --approval "$APPROVAL" && r2=bad || r2=ok
+approve2 REH-13d3 revoke --cn BR-01 --reason badReason
+step REH-13d3 'YES\n' bash $S/revoke-cert.sh --approval "$APPROVAL" && r3=bad || r3=ok
 [ "$r1$r2$r3" = okokok ] && [ "$(jq -r 'select(.action=="revoke" and .result=="refused") | .reason' /ca/issuing/log/ca-events.jsonl | wc -l)" -ge 2 ] \
   && pass "REH-13d refused: already revoked, not issued by this CA, invalid reason; refusals logged" || fail "REH-13d r1=$r1 r2=$r2 r3=$r3"
 
@@ -181,7 +207,8 @@ lu="$(date -u -d "$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -
 
 # REH-15 check-expiry.sh: short-lived BR-91 -> WARN; expired BR-90 -> TEST; CRL < 1 h -> WARN; exit 1; JSON logged
 /usr/bin/openssl req -new -key br.key -subj "/CN=x" -out /ca/issuing/requests/br-91.csr.pem
-step REH-15a 'y\ny\n' bash $S/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/br-91.csr.pem --cn BR-91 --days 3
+approve2 REH-15a issue --profile branch-client --csr /ca/issuing/requests/br-91.csr.pem --cn BR-91 --days 3
+step REH-15a 'y\ny\n' bash $S/issue-cert.sh --approval "$APPROVAL"
 out="$(bash $S/check-expiry.sh)"; rc=$?
 echo "$out"
 grep -qE '^WARN +leaf +BR-91 ' <<<"$out" && grep -qE '^TEST +leaf +BR-90 ' <<<"$out" && grep -qE '^WARN +crl +issuing CRL ' <<<"$out" \

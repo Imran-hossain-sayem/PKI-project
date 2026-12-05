@@ -10,6 +10,8 @@
 # Next (STUDENT, ISSUING passphrase), PowerShell:
 #   docker compose exec issuing-ca bash /pki/scripts/issue-cert.sh --profile tsa --csr /ca/issuing/requests/TSA-01.csr.pem --cn TSA-01
 # then: bash scripts/pki/deploy-tsa-cert.sh
+# NOTE (Phase 7): issue-cert.sh / revoke-cert.sh now need an approved request (--approval REQ-...);
+# the commands above show how this step was run before Phase 7. See docs/approvals.md.
 # =====================================================================
 set -euo pipefail
 export MSYS_NO_PATHCONV=1

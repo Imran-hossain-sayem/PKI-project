@@ -13,6 +13,8 @@
 #   docker compose exec issuing-ca bash /pki/scripts/issue-cert.sh --profile server \
 #     --csr /ca/issuing/requests/server.csr.pem --cn portal.dhrubotara.test \
 #     --san portal.dhrubotara.test --san doctor.dhrubotara.test --san upload.dhrubotara.test
+# NOTE (Phase 7): issue-cert.sh / revoke-cert.sh now need an approved request (--approval REQ-...);
+# the commands above show how this step was run before Phase 7. See docs/approvals.md.
 # =====================================================================
 set -euo pipefail
 export MSYS_NO_PATHCONV=1

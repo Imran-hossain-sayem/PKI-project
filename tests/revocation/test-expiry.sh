@@ -14,6 +14,8 @@
 #   EXP-04  CRL threshold: with --crl-warn-hours 48 the current 48 h issuing CRL is reported WARN
 #
 # Usage (Git Bash, project root):  bash tests/revocation/test-expiry.sh
+# NOTE (Phase 7): issue-cert.sh / revoke-cert.sh now need an approved request (--approval REQ-...);
+# the commands above show how this step was run before Phase 7. See docs/approvals.md.
 # =====================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1

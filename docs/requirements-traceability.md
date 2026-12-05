@@ -26,7 +26,11 @@
 > BR-02 re-keyed (new serial 64BD8661…8C7E) and uploading again; mTLS regression 15/0. **Phase 5 gate passed**, Phase 6 approved by the team.
 >
 > **Phase 6 (signed reports):** BUILT 2026-12-05: lab TSA, `report-sign`, `/verify` page, `tsa` profile, D-22–D-25 (team choices).
-> Live tests 2026-12-05: TC-13 9/9, TC-14 4/4, TC-21 PDF part 1/1 (B-19). **TC-22 PENDING** (non-technical tester; needs D-11). Phase 6 gate waits for TC-22 and team approval.
+> Live tests 2026-12-05: TC-13 9/9, TC-14 4/4, TC-21 PDF part 1/1 (B-19). D-11 (b) built for TC-22 (B-20).
+> **Phase 6 approved by the team 2026-12-05**, with TC-22 (non-technical tester) still PENDING; it stays open until a tester session is run.
+>
+> **Phase 7 (AI-driven threat):** BUILT 2026-12-05: two-person approval gate, approver tool and signed registry, hold/release,
+> alerts, role-plays, threat-model §AI, D-26–D-28 (team choices). Rehearsal 22/22; live 2026-12-05: setup 3/3, TC-05 / TC-15a 2/2, TC-15b 5/5, TC-15c 3/3, positive + replay 2/2. Awaiting team approval.
 > PDF rehearsal 27/27; regressions pass (TC-26 30/30, TC-27 22/22, TLS 33/0, mTLS 15/0, TC-24 43/0/0, TC-20 6/6).
 > TC-13, TC-14, TC-21 (PDF part), TC-22 **PENDING** student steps (`docs/report-signing.md`).
 
@@ -46,7 +50,7 @@
 | R10 | Compare with ≥5 standards or guides | ≥3 gaps or conflicts resolved (A5) | `docs/standards-gap-analysis.md` | — | 8 | PLANNED |
 | R11 | ≥3 trade-offs | Each has options, choice, reason, remaining risk, linked test (A4) | `docs/design-decisions.md` | Linked per decision (e.g. TC-09, TC-11, TC-21) | 0 (proposals), 8 | IN PROGRESS: proposals awaiting approval |
 | R12 | Tests and 5–8 min recorded demo | ≥13 tests across all categories, with results and evidence (A7) | `docs/test-plan.md`, `tests/**`, `scripts/run-tests.sh`, `docs/demo-script.md`, `evidence/` | All TC | 3–7 | PLANNED |
-| R13 | AI-driven threat: analyze, mitigate, test, look ahead | Attack tree, mitigation, ≥1 test | `docs/threat-model.md` §AI, `pki/scripts/approve-request.*`, `tests/ai-social-engineering/` | TC-05, TC-15 | 7 | PLANNED |
+| R13 | AI-driven threat: analyze, mitigate, test, look ahead | Attack tree, mitigation, ≥1 test | `docs/threat-model.md` §AI, `docs/approvals.md`, `pki/scripts/request-approval.sh`, `approvals-lib.sh`, `register-approver.sh`, `pki/approver/approver.sh`, `tests/ai-social-engineering/` | TC-05, TC-15 | 7 | BUILT 2026-12-05; live TC-05 and TC-15 (RP-1..3) PASS 2026-12-05; awaiting team approval |
 | R14 | Legal analysis plus testing authorization | All questions answered with named laws and duties; testing authorization included | `docs/legal-analysis-research.md`, `docs/testing-authorization.md` | — | 8 (students verify sources) | PLANNED |
 | R15 | Ethical analysis | One dilemma, code clauses, named framework, decision | `docs/ethical-analysis.md` | — | 8 | PLANNED |
 | R16 | Report in the 16-section structure | All 16 sections present | `docs/report-outline.md` | — | 8 | PLANNED |

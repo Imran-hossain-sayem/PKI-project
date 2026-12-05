@@ -17,6 +17,8 @@
 #   bash tests/revocation/test-revocation.sh recovered     TC-21c      BR-01 accepted again; BR-02 (old cert) still refused
 #
 # Each stage writes evidence/raw/REV-<stage>-<time>.log. Nothing here needs or sees a passphrase or key.
+# NOTE (Phase 7): issue-cert.sh / revoke-cert.sh now need an approved request (--approval REQ-...);
+# the commands above show how this step was run before Phase 7. See docs/approvals.md.
 # =====================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1

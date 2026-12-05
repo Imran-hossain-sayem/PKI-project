@@ -188,6 +188,10 @@ def check(data: bytes) -> dict:
         if not revoked:
             continue
         base.update({f"{who}_revoked_at": when.strftime("%Y-%m-%d %H:%M UTC"), f"{who}_revocation_reason": reason})
+        if reason == "certificate_hold":   # Phase 7, D-27: suspended while the lab checks; may be released
+            return _result("AMBER", f"The certificate of {cn if who == 'signer' else 'the lab time service'} is temporarily ON HOLD "
+                                    f"(since {when:%Y-%m-%d %H:%M} UTC) while the lab checks a report.", AMBER_ADVICE,
+                           reason=f"{who}_on_hold", **base)
         if reason in COMPROMISE_REASONS:
             return _result("RED", f"The signing key of {cn if who == 'signer' else 'the lab time service'} was reported COMPROMISED on "
                                   f"{when:%Y-%m-%d}. Reports with this signature cannot be trusted.", RED_ADVICE,
