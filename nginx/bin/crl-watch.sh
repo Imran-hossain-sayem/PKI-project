@@ -20,16 +20,17 @@ digest() { sha256sum "$BUNDLE" 2>/dev/null | cut -c1-64 || true; }
 # "number@nextUpdate" for each CRL in the bundle (public data)
 crl_info() {
   [ -s "$BUNDLE" ] || { echo none; return; }
-  awk '/BEGIN X509 CRL/{n++} {print > ("/tmp/crlw." n)}' "$BUNDLE"
+  rm -rf /tmp/crlw.d; mkdir -p /tmp/crlw.d
+  awk '/BEGIN X509 CRL/{n++} n>0 {print > ("/tmp/crlw.d/" n)}' "$BUNDLE"
   out=""
-  for f in /tmp/crlw.*; do
+  for f in /tmp/crlw.d/*; do
     [ -e "$f" ] || continue
     i="$(openssl crl -in "$f" -noout -issuer -nameopt multiline 2>/dev/null | sed -n 's/^ *commonName *= *//p')"
     num="$(openssl crl -in "$f" -noout -crlnumber 2>/dev/null | cut -d= -f2)"
     nu="$(openssl crl -in "$f" -noout -nextupdate 2>/dev/null | cut -d= -f2)"
     out="${out}${out:+; }${i:-?} #${num:-?} next ${nu:-?}"
   done
-  rm -f /tmp/crlw.*
+  rm -rf /tmp/crlw.d
   printf '%s' "${out:-unreadable}"
 }
 log() {  # log <result> <detail>

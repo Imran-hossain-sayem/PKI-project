@@ -109,7 +109,7 @@ PROBE
 revoked)
   crl_text="$(issuing_crl -text)"
   if [ -n "$br02_dev_serial" ] && grep -q "Serial Number: $br02_dev_serial" <<<"$crl_text"; then
-    pass "TC-11 BR-02 serial $br02_dev_serial is on the published issuing CRL ($(grep -A3 "Serial Number: $br02_dev_serial" <<<"$crl_text" | grep -m1 -oE 'Key Compromise|Superseded|Affiliation Changed|Cessation Of Operation|Unspecified'))"
+    pass "TC-11 BR-02 serial $br02_dev_serial is on the published issuing CRL ($(grep -A6 "Serial Number: $br02_dev_serial" <<<"$crl_text" | grep -m1 -oE 'Key Compromise|Superseded|Affiliation Changed|Cessation Of Operation|Unspecified'))"
   else fail "TC-11 BR-02 device certificate ${br02_dev_serial:-?} not on the published CRL (did the student run revoke-cert.sh?)"; fi
   # propagation: CA event "crl_published" (time the CRL was signed+published) -> watcher "reloaded" with that CRL number
   num="$(issuing_crl -crlnumber | cut -d= -f2)"

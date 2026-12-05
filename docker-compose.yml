@@ -27,6 +27,11 @@ x-pki-image: &pki-image
     context: ./pki
     dockerfile: Dockerfile
 
+# Lab root CA SHA-256 fingerprint from the ceremony record (B-10). Public. Services that check report
+# signatures refuse a root that does not match it (Phase 6).
+x-lab-root: &lab-root
+  LAB_ROOT_SHA256: "91:32:B4:5B:2F:BD:B6:7B:4F:11:60:7A:FB:89:A6:97:2E:41:BB:90:2B:AA:40:E8:0B:EE:9A:4B:6E:39:22:29"
+
 x-client-image: &client-image
   image: dhrubotara-lab/lab-client:local
   build:
@@ -56,6 +61,9 @@ volumes:
   branch-01-state:    # BR-01 client key + cert (Phase 4)
   branch-02-state:    # BR-02 client key + cert (Phase 4)
   tester-state:       # rogue CA and negative-test material
+  pdf-signing-keys:   # per-pathologist signing keys, AES-256 encrypted (Phase 6, D-23). Mounted ONLY in pdf-signer
+  reports:            # synthetic report PDFs: unsigned/ (signer) and signed/ (portal serves read-only)
+  tsa-state:          # TSA service key (0600) + certificate + serial (Phase 6, D-22). Mounted ONLY in tsa
 
 services:
 
@@ -113,9 +121,13 @@ services:
     tmpfs: [/tmp]
     hostname: portal-app
     networks: [ho-net]
-    mem_limit: 192m
+    mem_limit: 256m
+    environment:
+      <<: *lab-root
     volumes:
       - app-logs:/var/log/dhrubotara
+      - reports:/reports:ro              # signed reports for download (Phase 6)
+      - pki-public:/srv/pki-public:ro    # root/issuing certs + CRLs for the /verify page
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/healthz"]
       interval: 10s
@@ -141,6 +153,49 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+  # ------------------------------------------------------------------
+  # Phase 6 (R8): lab Time-Stamping Authority (RFC 3161, D-22). Head office only.
+  # ------------------------------------------------------------------
+  tsa:
+    <<: *hardening
+    image: dhrubotara-lab/tsa:local
+    build:
+      context: ./services/tsa
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    hostname: tsa
+    networks: [ho-net]
+    mem_limit: 64m
+    volumes:
+      - tsa-state:/tsa
+
+  # ------------------------------------------------------------------
+  # Phase 6 (R8): report signing tool. Not a server; never started by `up`. A pathologist runs:
+  #   docker compose run --rm pdf-signer report-sign sign --signer PATH-01 --report R-0001
+  # On ho-net only to reach the TSA.
+  # ------------------------------------------------------------------
+  pdf-signer:
+    <<: *hardening
+    image: dhrubotara-lab/pdf-signer:local
+    build:
+      context: ./services/pdf-signing
+    profiles: ["signing"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    stdin_open: true
+    tty: true
+    networks: [ho-net]
+    mem_limit: 256m
+    environment:
+      <<: *lab-root
+      TSA_URL: "http://tsa:8318/"
+    volumes:
+      - pdf-signing-keys:/signing
+      - reports:/reports
+      - pki-public:/srv/pki-public:ro
 
   # ------------------------------------------------------------------
   # Head-office reverse proxy: the ONLY container on both networks.

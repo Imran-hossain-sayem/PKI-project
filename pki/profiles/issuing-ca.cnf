@@ -10,7 +10,7 @@
 # with a validated [ san_names ] section appended (see the server_cert profile).
 #
 # D-03: CA key ECDSA P-384 / SHA-384; leaf keys ECDSA P-256 (P-384 also accepted).
-# D-04: server 90 d · branch client 180 d · document signing 365 d · CRL nextUpdate 48 h.
+# D-04: server 90 d · branch client 180 d · document signing 365 d · TSA 365 d (D-22) · CRL nextUpdate 48 h.
 # This file contains no secrets.
 # =====================================================================
 
@@ -101,6 +101,17 @@ authorityInfoAccess    = caIssuers;URI:${lab_pub_url}/certs/issuing-ca.crt
 basicConstraints       = critical, CA:FALSE
 keyUsage               = critical, digitalSignature, nonRepudiation
 extendedKeyUsage       = 1.3.6.1.5.5.7.3.36
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid, issuer
+crlDistributionPoints  = URI:${lab_pub_url}/crl/issuing-ca.crl
+authorityInfoAccess    = caIssuers;URI:${lab_pub_url}/certs/issuing-ca.crt
+
+# Lab Time-Stamping Authority (RFC 3161, Phase 6, D-22). RFC 3161 section 2.3 requires the
+# extended key usage timeStamping, marked critical, and nothing else.
+[ tsa_cert ]
+basicConstraints       = critical, CA:FALSE
+keyUsage               = critical, digitalSignature, nonRepudiation
+extendedKeyUsage       = critical, timeStamping
 subjectKeyIdentifier   = hash
 authorityKeyIdentifier = keyid, issuer
 crlDistributionPoints  = URI:${lab_pub_url}/crl/issuing-ca.crl

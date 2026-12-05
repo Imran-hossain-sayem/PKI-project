@@ -4,7 +4,7 @@
 # Called by issue-cert.sh BEFORE the CA key is touched. Also run on its own by
 # the profile dry-run test. It reads only the PUBLIC CSR.
 #
-# Usage: policy-check.sh --profile server|branch-client|doc-signing --csr FILE
+# Usage: policy-check.sh --profile server|branch-client|doc-signing|tsa --csr FILE
 #                        --cn NAME [--san host]... [--days N]
 # Exit 0 = request complies (prints the decision); exit 2 = refused (prints why).
 # =====================================================================
@@ -31,7 +31,8 @@ case "$profile" in
   server)        max_days=90;  cn_re='^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.dhrubotara\.test$' ;;
   branch-client) max_days=180; cn_re='^BR-[0-9]{2}(-D[0-9]{2})?$' ;;
   doc-signing)   max_days=365; cn_re='^PATH-[0-9]{2}$' ;;
-  *) refuse "unknown profile '$profile' (allowed: server, branch-client, doc-signing)" ;;
+  tsa)           max_days=365; cn_re='^TSA-[0-9]{2}$' ;;
+  *) refuse "unknown profile '$profile' (allowed: server, branch-client, doc-signing, tsa)" ;;
 esac
 [ -n "$days" ] || days=$max_days
 [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] && [ "$days" -le "$max_days" ] \

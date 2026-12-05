@@ -32,6 +32,7 @@ A certificate from one profile is rejected for any other purpose (PRF-06 to PRF-
 | `server` | `OU=Head Office Services, CN=<host>.dhrubotara.test` | digitalSignature / serverAuth | DNS names from the allow-list; CN must be one of them | 90 days |
 | `branch-client` | `OU=Branch Upload Devices, CN=BR-nn[-Dnn]` | digitalSignature / clientAuth | none | 180 days |
 | `doc-signing` | `OU=Pathology, CN=PATH-nn` (one per pathologist, D-07) | digitalSignature, nonRepudiation / id-kp-documentSigning (RFC 9336) | none | 365 days |
+| `tsa` | `OU=Head Office Services, CN=TSA-nn` (lab TSA, D-22) | digitalSignature, nonRepudiation / timeStamping (critical, RFC 3161) | none | 365 days |
 
 All subjects begin `C=BD, O=Dhrubotara Diagnostics Ltd (Lab)`. Leaf keys must be ECDSA P-256 or P-384.
 

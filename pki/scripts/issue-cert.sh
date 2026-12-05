@@ -6,8 +6,8 @@
 #       --profile server --csr /ca/issuing/requests/portal.csr.pem \
 #       --cn portal.dhrubotara.test --san portal.dhrubotara.test --san doctor.dhrubotara.test
 #
-#   --profile  server | branch-client | doc-signing
-#   --days     optional, at most the profile maximum (90 / 180 / 365)
+#   --profile  server | branch-client | doc-signing | tsa
+#   --days     optional, at most the profile maximum (90 / 180 / 365 / 365)
 #   --test-expired  ONLY for profile branch-client with a reserved TEST identity BR-90..BR-99:
 #              issue a certificate that is already expired (valid from 2 days ago to 1 day ago),
 #              for the expired-certificate test TC-08. Refused for every other name. Logged.
@@ -60,6 +60,7 @@ case "$profile" in
   server)        section=server_cert;        ou="Head Office Services";  : "${days:=90}"  ;;
   branch-client) section=branch_client_cert; ou="Branch Upload Devices"; : "${days:=180}" ;;
   doc-signing)   section=doc_signing_cert;   ou="Pathology";             : "${days:=365}" ;;
+  tsa)           section=tsa_cert;           ou="Head Office Services";  : "${days:=365}" ;;
 esac
 
 # ---- 2. CA lifetime --------------------------------------------------
