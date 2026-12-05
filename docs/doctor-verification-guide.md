@@ -8,7 +8,7 @@ anyone changes even one number after signing. A scanned signature image proves n
 ## Check a report in 3 steps
 
 1. Open **https://doctor.dhrubotara.test/verify** in your web browser.
-2. Press **Choose file** and pick the PDF report you received (by e-mail, WhatsApp, download or from the patient).
+2. Press **Browse…** (in some browsers: **Choose file**) and pick the PDF report you received (by e-mail, WhatsApp, download or from the patient).
 3. Press **Check report**. Read the coloured box.
 
 ## What the answer means

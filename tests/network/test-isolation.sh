@@ -52,8 +52,19 @@ done
 grep -qx root-ca <<<"$running" && fail "ISO-01 root-ca is running (must be OFF)" || pass "ISO-01 root-ca is not running (offline)"
 
 # ISO-02 -------------------------------------------------------------
+# The only allowed exception is the D-11 (b) viewer relay, profile "browser", on loopback only.
 published="$(docker ps --filter "label=com.docker.compose.project=${PROJECT}" --format '{{.Names}} {{.Ports}}' | grep -- '->' || true)"
-[ -z "$published" ] && pass "ISO-02 no host ports published" || fail "ISO-02 published ports found: $published"
+relay_ok='^dhrubotara-lab-viewer-relay-1 127\.0\.0\.1:6080->6080/tcp$'
+others="$(grep -Ev "$relay_ok" <<<"$published" || true)"
+if [ -z "$published" ]; then pass "ISO-02 no host ports published"
+elif [ -z "$others" ]; then pass "ISO-02 only the D-11 viewer relay is published, on loopback: $published"
+else fail "ISO-02 published ports found: $others"; fi
+if docker compose --profile browser ps --status running --format '{{.Service}}' | grep -qx doctor-browser; then
+  routes="$(ex doctor-browser ip route 2>/dev/null)"
+  grep -q '^default' <<<"$routes" && fail "ISO-02b doctor-browser has a default route"     || pass "ISO-02b doctor-browser (D-11) has no default route"
+  code="$(ex tester curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://doctor-browser:6080/vnc.html 2>/dev/null || true)"
+  [ "$code" = "000" ] && pass "ISO-02c the doctor's screen viewer is not reachable from the WAN (tester: no connection)"     || fail "ISO-02c tester reached doctor-browser:6080 (HTTP $code)"
+fi
 
 # ISO-03 -------------------------------------------------------------
 for s in $CORE; do

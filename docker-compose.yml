@@ -4,7 +4,8 @@
 # Isolation design (see docs/architecture/lab-architecture.md):
 #   * Both lab networks are `internal: true`: no gateway, no Internet egress,
 #     and published host ports are impossible on them.
-#   * No service publishes a host port. Everything is exercised from lab containers.
+#   * No core service publishes a host port. Everything is exercised from lab containers.
+#     Only exception: the optional D-11 (b) viewer relay (profile "browser") on 127.0.0.1:6080.
 #   * root-ca has `network_mode: none` and the `ceremony` profile, so it is never
 #     started by `docker compose up`. It only runs for a documented ceremony.
 #   * Private keys (from Phase 2) live only in named volumes (Linux filesystem),
@@ -48,6 +49,14 @@ networks:
   wan-net:
     driver: bridge
     internal: true
+  # D-11 (b), profile "browser" only. desk-net: doctor-browser <-> viewer-relay (internal, no Internet).
+  desk-net:
+    driver: bridge
+    internal: true
+  # The ONLY non-internal network, used solely so viewer-relay can publish 127.0.0.1:6080 to the host.
+  # Only viewer-relay (socat, nothing else) is attached; the browser itself has no route out.
+  viewer-net:
+    driver: bridge
 
 volumes:
   root-ca-state:      # root CA key (encrypted), cert, DB. Mounted ONLY in root-ca
@@ -64,6 +73,7 @@ volumes:
   pdf-signing-keys:   # per-pathologist signing keys, AES-256 encrypted (Phase 6, D-23). Mounted ONLY in pdf-signer
   reports:            # synthetic report PDFs: unsigned/ (signer) and signed/ (portal serves read-only)
   tsa-state:          # TSA service key (0600) + certificate + serial (Phase 6, D-22). Mounted ONLY in tsa
+  doctor-inbox:       # TC-22: the two report files the tester checks (public, synthetic)
 
 services:
 
@@ -274,3 +284,45 @@ services:
       - tester-state:/tester
       - ./tests:/tests:ro
     command: ["sleep", "infinity"]
+
+  # ------------------------------------------------------------------
+  # D-11 (b): "doctor's PC" for TC-22 and the demo video. Profile "browser": started only with
+  #   docker compose --profile browser up -d doctor-browser viewer-relay
+  # and stopped after the session. View it at http://127.0.0.1:6080/vnc.html (this PC only).
+  # ------------------------------------------------------------------
+  doctor-browser:
+    <<: *hardening
+    image: dhrubotara-lab/doctor-browser:local
+    build:
+      context: ./services/doctor-browser
+    profiles: ["browser"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp, "/home/doctor:uid=10004,gid=10004"]
+    shm_size: 512m
+    mem_limit: 1g
+    hostname: doctor-pc
+    networks: [wan-net, desk-net]
+    environment:
+      <<: *lab-root
+    volumes:
+      - doctor-inbox:/home/doctor/Received:ro
+
+  viewer-relay:
+    <<: *hardening
+    image: dhrubotara-lab/viewer-relay:local
+    build:
+      context: ./services/doctor-browser   # small context; the Dockerfile below copies nothing
+      dockerfile_inline: |
+        FROM alpine:3.22
+        RUN apk add --no-cache socat
+        USER 65534:65534
+    profiles: ["browser"]
+    cap_drop: [ALL]
+    read_only: true
+    mem_limit: 32m
+    networks: [desk-net, viewer-net]
+    ports:
+      - "127.0.0.1:6080:6080"     # loopback only: not reachable from other computers
+    depends_on: [doctor-browser]
+    command: ["socat", "TCP-LISTEN:6080,fork,reuseaddr", "TCP:doctor-browser:6080"]

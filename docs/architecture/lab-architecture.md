@@ -75,7 +75,9 @@ flowchart TB
 - **Keys stay in Docker named volumes** (Linux filesystem, real `chmod 600`/`700`), not in the Windows project folder.
   The project folder contains scripts and profiles only.
 - **No published host ports by default.** Tests and demos run from lab containers, so the lab root is never trusted on
-  the everyday host browser (course spec §6). An optional containerized browser for the video is decision D-11.
+  the everyday host browser (course spec §6). The containerized browser (D-11 b, profile `browser`, started only for TC-22 or the video) is the one
+  exception: its relay publishes `127.0.0.1:6080` (loopback only). The host browser only *displays* that Firefox;
+  the lab root is trusted inside the container, never on the host.
 
 ### Lab trust boundaries
 
