@@ -71,7 +71,7 @@
 | X3 | Post-quantum readiness | Crypto inventory complete; negotiated group shown or limitation explained; FIPS 204/205 plan | OpenSSL 3.5 supports the hybrid group `X25519MLKEM768`; show it in `s_client` if the nginx image's OpenSSL supports it | R18 | **BUILT 2026-12-05 (D-34).** `docs/crypto-inventory.md` (inventory C-01..C-14, migration plan P-1..P-8); hybrid X25519MLKEM768 negotiated live; TC-X3 PASS 16/16 (E-30) |
 | X4 | Append-only issuance log + out-of-policy alert | Out-of-policy cert triggers an alert in the demo | Hash-chained JSONL log; policy checker run after every issuance | R13 (shares the approval workflow) | **BUILT 2026-12-05 (D-32).** `issuance-auditor` container, `pki/auditor/auditor.sh`; TC-X4a PASS 15/15, TC-X4b live rogue insider PASS 4/4 (E-27..E-29) |
 | X5 | Short-lived SSH certificates for admins | Certificate login works; expired cert rejected | `ssh-keygen -s` user CA; sshd container with `TrustedUserCAKeys` | R9 | NOT SELECTED |
-| X6 | OCSP stapling + measurements under link loss | Results for ≥2 network conditions linked to the R7 decision | `openssl ocsp` responder; nginx `ssl_stapling`; `tc netem` or network disconnect | R7, D-05 | SELECTED (D-10, confirmed 2026-12-05); build after Phase 8 |
+| X6 | OCSP stapling + measurements under link loss | Results for ≥2 network conditions linked to the R7 decision | `openssl ocsp` responder; nginx `ssl_stapling`; `tc netem` or network disconnect | R7, D-05 | **BUILT 2026-12-05 (D-35).** `docs/ocsp-stapling.md`; delegated responder OCSP-01, nginx stapling; 4 conditions measured (normal, responder down with/without cache, recovery); TC-X6 PASS 13/13 (E-31); ISO-02f |
 
 ## 3. Planned test set (A7 detail lives in `test-plan.md`; this table is the index)
 

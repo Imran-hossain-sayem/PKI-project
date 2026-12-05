@@ -117,5 +117,17 @@ authorityKeyIdentifier = keyid, issuer
 crlDistributionPoints  = URI:${lab_pub_url}/crl/issuing-ca.crl
 authorityInfoAccess    = caIssuers;URI:${lab_pub_url}/certs/issuing-ca.crt
 
+# Lab OCSP responder (extension X6, D-35): a DELEGATED responder (RFC 6960 §4.2.2.2) signs OCSP answers for
+# certificates of Issuing CA 1. EKU OCSPSigning (critical) and nothing else. id-pkix-ocsp-nocheck: clients do not
+# check the responder certificate's own revocation status, so it is kept short-lived instead (90 days at most).
+[ ocsp_cert ]
+basicConstraints       = critical, CA:FALSE
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = critical, OCSPSigning
+noCheck                = ignored
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid, issuer
+authorityInfoAccess    = caIssuers;URI:${lab_pub_url}/certs/issuing-ca.crt
+
 [ crl_ext ]
 authorityKeyIdentifier = keyid:always

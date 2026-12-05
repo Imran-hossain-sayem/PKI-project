@@ -13,7 +13,7 @@ Label every screenshot and log extract **E-01, E-02, …** (course spec §6) and
 
 | Evidence ID | Test ID | Date captured | Captured by | File | Description |
 |---|---|---|---|---|---|
-| E-01 | TC-24 | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/TC-24-isolation-20261205T113003Z.log` | Lab isolation ISO-01..11 incl. ISO-02b/c (doctor browser), ISO-02d (dashboard), ISO-02e (lab-probe): 49 pass, 0 fail |
+| E-01 | TC-24 | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/TC-24-isolation-20261205T125127Z.log` | Lab isolation ISO-01..11 incl. ISO-02b/c (doctor browser), ISO-02d (dashboard), ISO-02e (lab-probe), ISO-02f (OCSP responder): 55 pass, 0 fail |
 | E-02 | TC-23 | 2026-12-04 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/TC-23-root-offline-20261204T182224Z.log` | Root CA offline, no network: 7/7 |
 | E-03 | TC-25 | 2026-12-04 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/TC-25-ca-hierarchy-20261204T182238Z.log` | CA hierarchy published, chain and pinned root: 6/6 |
 | E-04 | TC-26 | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/PRF-profiles-dryrun-20261205T081447Z.log` | Certificate profiles and policy checker (throwaway CA): 30/30 |
@@ -43,9 +43,10 @@ Label every screenshot and log extract **E-01, E-02, …** (course spec §6) and
 | E-28 | TC-X4b (prepare) | 2026-12-05 | script run (Claude Code) | `evidence/raw/X4-live-prepare-20261205T110607Z.log` | BR-77 rogue CSR prepared; BR-77 did not exist: 1/1 |
 | E-29 | TC-X4b (check) | 2026-12-05 | script run (Claude Code) after a student signed BR-77 with raw `openssl ca` | `evidence/raw/X4-live-check-20261205T111002Z.log` | Live rogue issuance detected by the independent auditor: 4/4 |
 | E-30 | TC-X3 | 2026-12-05 | script run (Claude Code) | `evidence/raw/X3-pq-20261205T115527Z.log` | Post-quantum readiness: live hybrid key exchange, costs, inventory; throwaway ML-DSA / SLH-DSA rehearsal: 16/16 |
+| E-31 | TC-X6 | 2026-12-05 | script run (Claude Code); OCSP-01 approved and issued by students | `evidence/raw/X6-ocsp-20261205T124510Z.log` | OCSP responder correctness and stapling under 4 conditions (normal, responder down warm / after reload, recovery): 13/13 |
 
-**Status of this index (2026-12-05):** E-01…E-30 point to the final passing run of each test. Logs from failed or
+**Status of this index (2026-12-05):** E-01…E-31 point to the final passing run of each test. Logs from failed or
 invalid runs are kept in `evidence/raw/` and explained in `docs/build-log.md`; they are not evidence of
 a pass. The raw logs are still git-ignored: before submission a student reviews each one (synthetic data only, no
 key material) and copies it to `evidence/` under its E-ID. Screenshots and the video segments get the next IDs
-(E-31…).
+(E-32…).

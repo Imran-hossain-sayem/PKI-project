@@ -76,6 +76,6 @@ A revoked key is never reused. The device makes a new key, and the old key and c
 - 4d. `bash tests/revocation/test-revocation.sh recovered` (now expects BR-02 **accepted** with the new certificate), then `bash tests/mtls/test-mtls.sh`
 
 ## 5. Limits (lab)
-- CRL only. OCSP and stapling are extension X6 (tentative).
+- The CRL decides uploads (fail closed). Since X6 (D-35) an OCSP responder (`http://ocsp.dhrubotara.test/`) also answers, and nginx staples its answer for the HTTPS server certificate (soft fail for browsers). A revocation reaches the responder within about 1 minute, but a stapled answer can stay "good" for up to about 1 hour (at most 4 h) until nginx refreshes it; see `ocsp-stapling.md`.
 - Revocation applies to **new** connections. The graceful reload closes open idle connections after their current request.
 - The monitor writes to a log and to `docker compose logs`; it does not send e-mail or chat alerts (no outside network in the lab).

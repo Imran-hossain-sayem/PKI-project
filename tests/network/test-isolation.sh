@@ -5,6 +5,7 @@
 # Proves that lab containers can talk ONLY as designed:
 #   ISO-01  core services running; offline root CA NOT running
 #   ISO-02  no container publishes a host port
+#   ISO-02f OCSP responder (X6): head-office only, own delegated key only, reachable from the WAN only via nginx
 #   ISO-03  no lab container has a default route (no egress path)
 #   ISO-04  root CA container has only the loopback interface
 #   ISO-05  branch/tester resolve the .test names and reach nginx
@@ -86,6 +87,24 @@ if docker compose --profile dashboard ps --status running --format '{{.Service}}
   if grep -Eq 'issuing-ca-state|root-ca-state|nginx-tls|pdf-signing-keys|tsa-state|approver-|branch-0' <<<"$mounts"; then fail "ISO-02e lab-probe mounts a key volume: $mounts"
   elif [ -n "$writable" ]; then fail "ISO-02e lab-probe has a writable mount besides probe-state: $writable"
   else pass "ISO-02e lab-probe holds no key or client certificate; writes only its own probe-state"; fi
+fi
+# ISO-02f (X6, D-35): OCSP responder on the head-office network only; WAN clients reach it ONLY through nginx
+if docker compose ps --status running --format '{{.Service}}' | grep -qx ocsp-responder; then
+  routes="$(ex ocsp-responder ip route 2>/dev/null | tr -d '\r')"
+  grep -q '^default' <<<"$routes" && fail "ISO-02f ocsp-responder has a default route" || pass "ISO-02f ocsp-responder has no default route"
+  nets="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$(docker compose ps -q ocsp-responder)" 2>/dev/null | xargs)"
+  [ "$nets" = "${PROJECT}_ho-net" ] && pass "ISO-02f ocsp-responder is only on the head-office network" || fail "ISO-02f ocsp-responder networks: $nets"
+  mounts="$(docker inspect -f '{{range .Mounts}}{{.Name}}:{{.RW}} {{end}}' "$(docker compose ps -q ocsp-responder)" 2>/dev/null)"
+  writable="$(tr ' ' '\n' <<<"$mounts" | grep ':true$' | grep -v 'ocsp-state' || true)"
+  if grep -Eq 'issuing-ca-state|root-ca-state|nginx-tls|pdf-signing-keys|tsa-state|approver-|branch-0' <<<"$mounts"; then fail "ISO-02f ocsp-responder mounts a CA or other key volume: $mounts"
+  elif [ -n "$writable" ]; then fail "ISO-02f ocsp-responder has a writable mount besides ocsp-state: $writable"
+  else pass "ISO-02f ocsp-responder holds only its own delegated key (ocsp-state); CA status feed read-only; no CA key"; fi
+  ex tester getent hosts ocsp-responder >/dev/null 2>&1 && fail "ISO-02f tester CAN resolve 'ocsp-responder'" || pass "ISO-02f tester cannot resolve 'ocsp-responder'"
+  ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${PROJECT}_ho-net\").IPAddress}}" "$(docker compose ps -q ocsp-responder)" 2>/dev/null)"
+  if ex tester curl -s -o /dev/null --connect-timeout 3 --max-time 4 "http://${ip}:8080/healthz"; then fail "ISO-02f tester reached ocsp-responder at $ip"
+  else pass "ISO-02f tester cannot reach ocsp-responder by IP ($ip); only http://ocsp.dhrubotara.test/ via nginx"; fi
+  code="$(ex tester curl -s -o /dev/null -w '%{http_code}' --connect-timeout 3 --max-time 4 http://ocsp.dhrubotara.test:8081/ 2>/dev/null)"
+  [ "$code" = "000" ] && pass "ISO-02f nginx's loopback OCSP fetch proxy (127.0.0.1:8081) is not reachable from the WAN" || fail "ISO-02f tester reached nginx :8081 (HTTP $code)"
 fi
 
 # ISO-03 -------------------------------------------------------------

@@ -8,7 +8,7 @@
 # [--san ...] [--days N] [--test-expired], and two registered approvers sign it. The profile, names, days and
 # the exact CSR (SHA-256) are taken FROM THE SIGNED REQUEST; they cannot be given here.
 #
-#   profiles   server | branch-client | doc-signing | tsa; days at most 90 / 180 / 365 / 365
+#   profiles   server | branch-client | doc-signing | tsa | ocsp; days at most 90 / 180 / 365 / 365 / 90
 #   test-expired  ONLY for profile branch-client with a reserved TEST identity BR-90..BR-99:
 #              issue a certificate that is already expired (valid from 2 days ago to 1 day ago),
 #              for the expired-certificate test TC-08. Refused for every other name. Logged.
@@ -78,6 +78,7 @@ case "$profile" in
   branch-client) section=branch_client_cert; ou="Branch Upload Devices"; : "${days:=180}" ;;
   doc-signing)   section=doc_signing_cert;   ou="Pathology";             : "${days:=365}" ;;
   tsa)           section=tsa_cert;           ou="Head Office Services";  : "${days:=365}" ;;
+  ocsp)          section=ocsp_cert;          ou="Head Office Services";  : "${days:=90}"  ;;
 esac
 
 # ---- 2. CA lifetime --------------------------------------------------

@@ -736,7 +736,7 @@ def comms_page() -> str:
             + panel("Handshake time", chart, "includes starting the TLS client; one sample a minute")
             + panel("TLS policy (nginx)", policy, "docs/tls-policy.md")
             + panel("Branch device certificates (mTLS)", table(["Device", "Type", "Status", "Expires", "Revocation reason"], br, raw=True))
-            + panel("Tests", tests_table(["TC-01", "TC-02", "TC-03", "TC-06", "TC-07", "TC-08", "TC-09", "TC-10", "TC-17", "TC-18", "TC-19", "TC-21", "TC-24", "TC-X3"]), wide=True))
+            + panel("Tests", tests_table(["TC-01", "TC-02", "TC-03", "TC-06", "TC-07", "TC-08", "TC-09", "TC-10", "TC-17", "TC-18", "TC-19", "TC-21", "TC-24", "TC-X3", "TC-X6"]), wide=True))
 
 
 def signatures_page() -> str:

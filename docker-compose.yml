@@ -86,6 +86,7 @@ volumes:
   approver-mgr-key:   # Phase 7: LAB-MANAGER's key. Mounted ONLY in approver-mgr
   dashboard-data:     # PUBLIC CA status copied every minute by issuing-ca (export-dashboard.sh); read by lab-dashboard
   audit-state:        # X4: issuance auditor's append-only, hash-chained log and alerts. Mounted rw ONLY in issuance-auditor
+  ocsp-state:         # X6: OCSP responder's delegated key (0600) + certificate + event log. Mounted ONLY in ocsp-responder
   probe-state:        # lab-probe's health.json (TLS handshake results, public). Mounted rw ONLY in lab-probe
 
 services:
@@ -197,6 +198,26 @@ services:
       - tsa-state:/tsa
 
   # ------------------------------------------------------------------
+  # Extension X6 (D-35): OCSP responder for Issuing CA 1. Head office only; nginx staples its answers and
+  # publishes it at http://ocsp.dhrubotara.test/. Own DELEGATED key (OCSP-xx), never the issuing-CA key.
+  # Status comes from the CA's public index.txt export (dashboard-data, read-only).
+  # ------------------------------------------------------------------
+  ocsp-responder:
+    <<: *hardening
+    image: dhrubotara-lab/ocsp-responder:local
+    build:
+      context: ./services/ocsp-responder
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    hostname: ocsp-responder
+    networks: [ho-net]
+    mem_limit: 64m
+    volumes:
+      - ocsp-state:/ocsp                    # responder key (0600) + certificate + event log
+      - dashboard-data:/feed:ro             # PUBLIC CA status export (index.txt, exported_at.txt)
+
+  # ------------------------------------------------------------------
   # Phase 6 (R8): report signing tool. Not a server; never started by `up`. A pathologist runs:
   #   docker compose run --rm pdf-signer report-sign sign --signer PATH-01 --report R-0001
   # On ho-net only to reach the TSA.
@@ -248,6 +269,7 @@ services:
           - doctor.dhrubotara.test
           - upload.dhrubotara.test
           - ca.dhrubotara.test
+          - ocsp.dhrubotara.test    # X6: OCSP responder, published over plain HTTP (signed answers)
           - wrong.dhrubotara.test     # deliberately NOT in any certificate SAN (TC-03)
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro

@@ -30,7 +30,7 @@ approvals_needed() {
 }
 
 profile_default_days() {
-  case "$1" in server) echo 90 ;; branch-client) echo 180 ;; doc-signing|tsa) echo 365 ;; *) echo 0 ;; esac
+  case "$1" in server|ocsp) echo 90 ;; branch-client) echo 180 ;; doc-signing|tsa) echo 365 ;; *) echo 0 ;; esac
 }
 
 # SECURITY ALERT: CA event log + alerts log + the issuing-ca container log (seen by `docker compose logs`).

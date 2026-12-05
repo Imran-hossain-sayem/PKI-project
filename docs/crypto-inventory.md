@@ -37,6 +37,7 @@ signature (checked on the public copies in `newcerts/`). X3-07 confirms the chai
 | C-12 | TLS record protection | Bulk encryption | AES-128/256-GCM, ChaCha20-Poly1305 (observed: TLS_AES_256_GCM_SHA384) | per connection | Symmetric; AES-128 drops to about 64-bit against Grover in theory | Low: prefer AES-256 suites |
 | C-13 | Fingerprints, CSR binding, X4 hash chain, report hashes | Integrity | SHA-256 / SHA-384 | permanent | Hash functions keep enough security | None |
 | C-14 | CRLs (root and issuing) | Revocation status | ECDSA P-384 signatures | 48 h / 6 months | Real-time forgery only; short-lived | Moves with C-05/C-06 |
+| C-15 | OCSP responses (delegated responder OCSP-01, X6) | Revocation status for the server certificate | ECDSA P-256 signature (OCSP-01 key), chain ECDSA P-384 | 4 h answers / 90-day certificate | Real-time forgery only; short-lived | Moves with C-05/C-06 |
 
 ## 3. What the lab already does (measured, live)
 

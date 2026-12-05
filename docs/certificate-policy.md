@@ -88,4 +88,4 @@ that no other service mounts (TC-23). Service and branch keys are unencrypted so
   not an air-gapped machine.
 - Dual approval (Phase 7) is enforced by the CA scripts. Someone with administrator rights on the Docker host could still change
   those scripts; preventing that needs an HSM and a separate registration authority (residual risk, see threat-model.md).
-- No OCSP unless extension X6 is built. Clients that don't fetch CRLs (e.g. a browser) don't see revocations.
+- OCSP (X6, D-35): delegated responder certificate OCSP-xx (EKU OCSPSigning, id-pkix-ocsp-nocheck, 90 days, two-person approval like any other certificate); answers valid 4 h; the server certificate's status is stapled by nginx. The certificate profiles carry no OCSP URL in AIA, so a browser that gets no staple does not check by itself.
