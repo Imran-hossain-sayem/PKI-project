@@ -57,4 +57,8 @@ All suites give forward secrecy (ECDHE) and authenticated encryption (AEAD). CBC
 - A failure gets HTTP 400 from nginx before anything reaches the application. The reason is logged in the access log (`client_verify`: `NONE` or `FAILED:<reason>`) and in the error log.
 - nginx sends the verified identity to upload-app in `X-Client-*` headers. It replaces any same-named header the client sent. upload-app accepts requests only from the nginx container, and takes the branch identity only from the certificate (D-18).
 - **Asking for a certificate on one site cannot be bypassed through another:** a TLS connection opened for `portal` (no certificate requested) that asks for `Host: upload` gets 421 Misdirected Request (MT-04).
-- **Not yet:** revocation checking (CRL, fail-closed per D-05) is added in Phase 5 (TC-11, TC-21).
+- **Revocation (Phase 5):** `ssl_crl` loads the published root + issuing CRL bundle; OpenSSL checks every certificate in the
+  client's chain. A revoked branch certificate gets `FAILED:certificate revoked`; a CRL past its `nextUpdate` gets
+  `FAILED:CRL has expired`, so uploads **fail closed** (D-05). A watcher in the nginx container reloads nginx within
+  about 10 s of a new CRL being published, and refuses a broken bundle (D-19). Session resumption is off, so every
+  connection is checked again (D-20). Tests: TC-11, TC-21, REV-05 (`tests/revocation/test-revocation.sh`).

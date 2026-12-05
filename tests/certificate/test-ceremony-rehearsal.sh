@@ -15,6 +15,7 @@
 # volumes; all CA material lives on a tmpfs and disappears when the container exits.
 #
 #   REH-01..12  ceremony steps and refusal paths
+#   REH-13..15  Phase 5: revoke-cert.sh, gen-crl.sh --test-valid-minutes, check-expiry.sh
 #
 # Usage (Git Bash, project root):  bash tests/certificate/test-ceremony-rehearsal.sh
 # =====================================================================
@@ -140,6 +141,60 @@ step REH-11a '' bash $S/root-gen-crl.sh
 step REH-11b '' bash $S/publish.sh
 after="$(/usr/bin/openssl crl -in /ca/public/crl/root-ca.crl.pem -noout -crlnumber)"
 [ "$before" != "$after" ] && pass "REH-11 new root CRL carried by transfer volume and published ($before -> $after)" || fail "REH-11 root CRL not imported"
+
+# ---------------- Phase 5: revocation, short test CRL, expiry checker ----------------
+# REH-13 revoke-cert.sh: operator does not type YES -> nothing revoked
+br01="$(/usr/bin/openssl x509 -in /ca/issuing/issued/BR-01.cert.pem -noout -serial | cut -d= -f2)"
+step REH-13a 'no\n' bash $S/revoke-cert.sh --cn BR-01 --reason keyCompromise
+[ "$(awk -F'\t' -v s="$br01" '$4==s {print $1}' /ca/issuing/index.txt)" = V ] \
+  && pass "REH-13a revoke without YES: nothing revoked (BR-01 still V)" || fail "REH-13a revoked without confirmation"
+# REH-13b revoke BR-01 by name: DB shows R with the reason, new CRL lists it, published bundle carries it
+crlbefore="$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -noout -crlnumber)"
+step REH-13b 'YES\n' bash $S/revoke-cert.sh --cn BR-01 --reason keyCompromise
+crltext="$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -noout -text)"
+[ "$(awk -F'\t' -v s="$br01" '$4==s {print $1}' /ca/issuing/index.txt)" = R ] \
+  && grep -q "Serial Number: $br01" <<<"$crltext" && grep -q 'Key Compromise' <<<"$crltext" \
+  && [ "$crlbefore" != "$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -noout -crlnumber)" ] \
+  && awk '/BEGIN X509 CRL/{n++} n==2' /ca/public/crl/crl-bundle.pem | cmp -s - /ca/public/crl/issuing-ca.crl.pem \
+  && jq -e "select(.action==\"revoke\" and .result==\"ok\" and .serial==\"$br01\" and .reason==\"keyCompromise\")" /ca/issuing/log/ca-events.jsonl >/dev/null \
+  && pass "REH-13b revoke BR-01 (keyCompromise): DB=R, new CRL lists serial with reason, bundle published, logged" \
+  || fail "REH-13b revoke"
+# REH-13c verifying BR-01 against chain + CRLs now fails with 'certificate revoked'
+v="$(/usr/bin/openssl verify -crl_check_all -CAfile /ca/public/certs/ca-chain.pem -CRLfile /ca/public/crl/crl-bundle.pem -purpose sslclient /ca/issuing/issued/BR-01.cert.pem 2>&1)"
+grep -q 'certificate revoked' <<<"$v" && pass "REH-13c OpenSSL CRL check on revoked BR-01: 'certificate revoked'" || fail "REH-13c: $v"
+# REH-13d refusals: revoke again, unknown serial, CA certificate cannot be revoked here; refusals logged
+step REH-13d1 'YES\n' bash $S/revoke-cert.sh --serial "$br01" --reason superseded && r1=bad || r1=ok
+step REH-13d2 'YES\n' bash $S/revoke-cert.sh --serial 00DEADBEEF --reason superseded && r2=bad || r2=ok
+step REH-13d3 'YES\n' bash $S/revoke-cert.sh --cn BR-01 --reason badReason && r3=bad || r3=ok
+[ "$r1$r2$r3" = okokok ] && [ "$(jq -r 'select(.action=="revoke" and .result=="refused") | .reason' /ca/issuing/log/ca-events.jsonl | wc -l)" -ge 2 ] \
+  && pass "REH-13d refused: already revoked, not issued by this CA, invalid reason; refusals logged" || fail "REH-13d r1=$r1 r2=$r2 r3=$r3"
+
+# REH-14 gen-crl.sh --test-valid-minutes: refused outside 2..30, otherwise a CRL that is stale in N minutes
+step REH-14a 'YES\n' bash $S/gen-crl.sh --test-valid-minutes 600 && t1=bad || t1=ok
+step REH-14b 'YES\n' bash $S/gen-crl.sh --test-valid-minutes 2
+nu="$(date -u -d "$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -noout -nextupdate | cut -d= -f2)" +%s)"
+lu="$(date -u -d "$(/usr/bin/openssl crl -in /ca/public/crl/issuing-ca.crl.pem -noout -lastupdate | cut -d= -f2)" +%s)"
+[ "$t1" = ok ] && [ $((nu - lu)) -eq 120 ] \
+  && jq -e 'select(.action=="crl_published" and .test_short_crl=="yes")' /ca/issuing/log/ca-events.jsonl >/dev/null \
+  && pass "REH-14 short test CRL: 600 min refused; 2 min CRL has nextUpdate-lastUpdate=$((nu - lu))s; logged test_short_crl=yes" \
+  || fail "REH-14 short CRL t1=$t1 span=$((nu - lu))"
+
+# REH-15 check-expiry.sh: short-lived BR-91 -> WARN; expired BR-90 -> TEST; CRL < 1 h -> WARN; exit 1; JSON logged
+/usr/bin/openssl req -new -key br.key -subj "/CN=x" -out /ca/issuing/requests/br-91.csr.pem
+step REH-15a 'y\ny\n' bash $S/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/br-91.csr.pem --cn BR-91 --days 3
+out="$(bash $S/check-expiry.sh)"; rc=$?
+echo "$out"
+grep -qE '^WARN +leaf +BR-91 ' <<<"$out" && grep -qE '^TEST +leaf +BR-90 ' <<<"$out" && grep -qE '^WARN +crl +issuing CRL ' <<<"$out" \
+  && grep -qE '^OK +leaf +portal\.dhrubotara\.test ' <<<"$out" && ! grep -qE '^[A-Z]+ +leaf +BR-01 ' <<<"$out" && [ "$rc" = 1 ] \
+  && jq -e 'select(.event=="expiry.check" and .level=="WARN" and .name=="BR-91")' /ca/issuing/log/expiry-monitor.jsonl >/dev/null \
+  && pass "REH-15 check-expiry: BR-91 (3 d) WARN, BR-90 TEST, short CRL WARN, portal OK, revoked BR-01 skipped, exit 1, logged" \
+  || fail "REH-15 check-expiry rc=$rc"
+# REH-15b once the 2-minute CRL is past nextUpdate the checker reports STALE and exits 2
+sleep $(( nu - $(date -u +%s) + 2 ))
+out="$(bash $S/check-expiry.sh --quiet)"; rc=$?
+echo "$out"
+grep -qE '^STALE +crl +issuing CRL ' <<<"$out" && [ "$rc" = 2 ] \
+  && pass "REH-15b stale issuing CRL reported STALE, exit 2" || fail "REH-15b rc=$rc"
 
 # REH-12 hygiene: no private key in transfer/public, permissions, event log
 echo; echo "######## REH-12 hygiene"

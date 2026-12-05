@@ -6,11 +6,16 @@
 #   bash scripts/pki/request-client-cert.sh BR-02     # key in branch-02 volume (/branch/tls/)
 #   bash scripts/pki/request-client-cert.sh BR-90     # reserved TEST identity, key in tester volume
 #                                                     # (/tester/br-90/), used only for TC-08 (expired)
+#   bash scripts/pki/request-client-cert.sh BR-91     # reserved TEST identity (/tester/br-91/), TC-12 (short-lived)
+#   bash scripts/pki/request-client-cert.sh BR-02 --rekey
+#                                                     # Phase 5 RE-KEY (after revocation, or at renewal): the old
+#                                                     # key and certificate are moved, unread, to <dir>/retired/<time>/
+#                                                     # and a NEW key is generated. The old key is never reused.
 #
 # * ECDSA P-256 key generated inside the device container. It never leaves that volume, and this
 #   script never reads or prints it (0600).
 # * Only the CSR (public) is copied, through the host, to /ca/issuing/requests/<id>.csr.pem.
-# * Refuses to replace an existing key (renewal is a separate, explicit path in Phase 5).
+# * Refuses to replace an existing key unless --rekey is given (Phase 5 renewal / re-key path).
 #
 # Next (STUDENT, ISSUING passphrase), one line in PowerShell:
 #   docker compose exec issuing-ca bash /pki/scripts/issue-cert.sh --profile branch-client --csr /ca/issuing/requests/BR-01.csr.pem --cn BR-01
@@ -20,18 +25,24 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
 
-id="${1:-}"
+id="${1:-}" rekey="${2:-}"
 case "$id" in
   BR-01) svc=branch-01 dir=/branch/tls ;;
   BR-02) svc=branch-02 dir=/branch/tls ;;
-  BR-90) svc=tester    dir=/tester/br-90 ;;
-  *) echo "usage: $0 BR-01|BR-02|BR-90" >&2; exit 1 ;;
+  BR-90|BR-91) svc=tester dir="/tester/$(echo "$id" | tr 'A-Z' 'a-z')" ;;
+  *) echo "usage: $0 BR-01|BR-02|BR-90|BR-91 [--rekey]" >&2; exit 1 ;;
 esac
+case "$rekey" in ""|--rekey) ;; *) echo "unknown option '$rekey' (only --rekey)" >&2; exit 1 ;; esac
 
 echo "==> generating the $id device key and CSR inside $svc (key stays in $dir)"
-docker compose exec -T -e DIR="$dir" -e ID="$id" "$svc" sh -c '
+docker compose exec -T -e DIR="$dir" -e ID="$id" -e REKEY="$rekey" "$svc" sh -c '
   set -e; umask 077; mkdir -p "$DIR"
-  if [ -s "$DIR/client.key" ]; then echo "ERROR: $DIR/client.key already exists. Not replacing it." >&2; exit 1; fi
+  if [ -s "$DIR/client.key" ]; then
+    if [ "$REKEY" != --rekey ]; then echo "ERROR: $DIR/client.key already exists. Not replacing it (use --rekey to retire it)." >&2; exit 1; fi
+    old="$DIR/retired/$(date -u +%Y%m%dT%H%M%SZ)"; mkdir -p "$old"
+    for f in client.key client.csr client.pem client-chain.pem; do [ -e "$DIR/$f" ] && mv "$DIR/$f" "$old/"; done
+    echo "    re-key: old key and certificate moved (not read) to $old; the device has no usable certificate until the new one is deployed"
+  fi
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -out "$DIR/client.key"
   chmod 600 "$DIR/client.key"
   # The CA ignores this subject (it sets its own); it is only a label for the request.

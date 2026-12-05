@@ -67,7 +67,11 @@ profile, subject, serial and fingerprint, and never any key material.
 - The issuing CRL's `nextUpdate` is **48 hours**. It is re-signed after every revocation and at least every 48 hours (D-14).
   The root CRL is valid 180 days and is re-signed at a root ceremony (D-13).
 - Reasons for revocation: key compromise, device lost or retired, affiliation changed, superseded, or cessation of operation.
-  Target: revoked status visible to the upload endpoint within the documented propagation time (measured in TC-11, Phase 5).
+  Target: revoked status enforced by the upload endpoint **within 60 seconds** of the CRL being published (D-19; measured in TC-11).
+- Revocation is done with `revoke-cert.sh` (student, ISSUING passphrase), which also signs and publishes the new CRL.
+  A revoked device is **re-keyed**: a new key on the device (`request-client-cert.sh --rekey`), never the old one.
+- Expiry warnings: `check-expiry.sh` runs every hour in the issuing-CA container: leaf certificates 30 days ahead,
+  CA certificates 180 days, issuing CRL 12 hours, root CRL 30 days ([renewal-and-revocation.md](renewal-and-revocation.md)).
 - **Failure behavior (D-05):** uploads **fail closed** when the CRL is stale. PDF verification reports "status unknown", never a silent pass.
 
 ## 7. Key protection summary

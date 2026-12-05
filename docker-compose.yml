@@ -94,7 +94,11 @@ services:
       - pki-public:/ca/public
       - ./pki/profiles:/pki/profiles:ro
       - ./pki/scripts:/pki/scripts:ro
-    command: ["sleep", "infinity"]
+    # Main process: hourly expiry / CRL-freshness check (Phase 5, R7). Needs no passphrase.
+    # Findings: `docker compose logs issuing-ca` and /ca/issuing/log/expiry-monitor.jsonl.
+    environment:
+      CHECK_INTERVAL_SEC: "3600"
+    command: ["bash", "/pki/scripts/monitor.sh"]
 
   # ------------------------------------------------------------------
   # Placeholder applications (head-office network only)
@@ -168,9 +172,14 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/bin:/opt/lab:ro
       - nginx-tls:/etc/nginx/tls:ro
       - pki-public:/srv/pki-public:ro
       - nginx-logs:/var/log/nginx
+    # Phase 5: nginx + the CRL watcher, which reloads nginx when a new CRL is published (D-19).
+    environment:
+      CRL_POLL_SEC: "10"
+    command: ["/bin/sh", "/opt/lab/start.sh"]
 
   # ------------------------------------------------------------------
   # Branch clients (one per branch identity) and a tester/attacker box.

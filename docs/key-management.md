@@ -26,10 +26,11 @@
 | Storage | Docker named volumes on the Linux filesystem (not the Windows project folder). Each key's volume is mounted only by its owner service (TC-23 checks the root) |
 | Use | CA keys need the passphrase **at every use**, typed by a person. No script stores, accepts or echoes it |
 | Backup | Lab decision pending (**team**): a volume backup is itself a key copy and must be protected like the key. Recommended: no backup for the lab, documented |
-| Rotation / renewal | See the lifetime column. Expiry warnings and renewal scripts are built in Phase 5 |
-| Compromise | Revoke the certificate, publish the CRL immediately (`gen-crl.sh`), reissue with a **new** key, notify affected parties, and log the event. Root compromise means replacing the trust anchor everywhere |
+| Rotation / renewal | See the lifetime column. `check-expiry.sh` warns ahead of time (hourly, in the issuing-CA container). Renewal = **re-key**: a new key on the device (`request-client-cert.sh --rekey`), the old key moved unread to `retired/` and deleted at end-of-semester destruction ([renewal-and-revocation.md](renewal-and-revocation.md)) |
+| Compromise | Revoke the certificate and publish the CRL immediately (`revoke-cert.sh`), reissue with a **new** key, notify affected parties, and log the event. Root compromise means replacing the trust anchor everywhere |
 | Destruction | End of semester, **only on explicit team instruction** (course spec): delete CA volumes, remove the lab root from every container, and state it in the report |
 
 ## 3. Open items
 - Team: choose passphrase custody (who holds which passphrase and the backup method), then record it in the ceremony record.
-- Phase 5: CRL `nextUpdate` monitoring so that a forgotten re-sign doesn't silently stop uploads (D-14).
+- Phase 5 (built): CRL `nextUpdate` monitoring, so that a forgotten re-sign is warned about 12 h ahead (D-14).
+- Retired device keys (`<device>/retired/`) are kept unread until the end-of-semester destruction step.

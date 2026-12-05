@@ -2,7 +2,7 @@
 # =====================================================================
 # Phase 4, step C: install an issued branch client certificate on its device.
 #
-#   bash scripts/pki/deploy-client-cert.sh BR-01|BR-02|BR-90
+#   bash scripts/pki/deploy-client-cert.sh BR-01|BR-02|BR-90|BR-91
 #
 # Copies ONLY public material (the issued certificate + issuing CA certificate) to the device as
 #   <dir>/client.pem            leaf
@@ -21,8 +21,8 @@ id="${1:-}"
 case "$id" in
   BR-01) svc=branch-01 dir=/branch/tls   ta=/branch/trust/root-ca.pem ;;
   BR-02) svc=branch-02 dir=/branch/tls   ta=/branch/trust/root-ca.pem ;;
-  BR-90) svc=tester    dir=/tester/br-90 ta=/tester/trust/root-ca.pem ;;
-  *) echo "usage: $0 BR-01|BR-02|BR-90" >&2; exit 1 ;;
+  BR-90|BR-91) svc=tester dir="/tester/$(echo "$id" | tr 'A-Z' 'a-z')" ta=/tester/trust/root-ca.pem ;;
+  *) echo "usage: $0 BR-01|BR-02|BR-90|BR-91" >&2; exit 1 ;;
 esac
 timeflag=""; [ "$id" = BR-90 ] && timeflag="-no_check_time"
 
