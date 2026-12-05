@@ -85,6 +85,7 @@ volumes:
   approver-it2-key:   # Phase 7: IT-OFFICER-2's key. Mounted ONLY in approver-it2
   approver-mgr-key:   # Phase 7: LAB-MANAGER's key. Mounted ONLY in approver-mgr
   dashboard-data:     # PUBLIC CA status copied every minute by issuing-ca (export-dashboard.sh); read by lab-dashboard
+  audit-state:        # X4: issuance auditor's append-only, hash-chained log and alerts. Mounted rw ONLY in issuance-auditor
 
 services:
 
@@ -341,6 +342,27 @@ services:
     command: ["socat", "TCP-LISTEN:6080,fork,reuseaddr", "TCP:doctor-browser:6080"]
 
   # ------------------------------------------------------------------
+  # Extension X4: independent issuance auditor (pki/auditor/auditor.sh). NO network; reads only the PUBLIC export
+  # (every signed certificate + CA event log) and the public CA chain; writes only its own hash-chained log.
+  # ------------------------------------------------------------------
+  issuance-auditor:
+    <<: [*hardening, *pki-image]
+    network_mode: none
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 64m
+    volumes:
+      - dashboard-data:/feed:ro
+      - pki-public:/pub-root:ro
+      - audit-state:/audit
+      - ./pki/profiles:/pki/profiles:ro
+      - ./pki/auditor:/opt/auditor:ro
+    environment:
+      PUB: /pub-root/certs
+    entrypoint: ["bash", "/opt/auditor/auditor.sh"]
+
+  # ------------------------------------------------------------------
   # Read-only lab dashboard (profile "dashboard"): the whole project on one site, for the team, the demo and the
   # presentation. http://127.0.0.1:6081 on the host only. GET pages only, every mount read-only, NO CA state volume.
   #   docker compose --profile dashboard up -d lab-dashboard dashboard-relay
@@ -357,6 +379,7 @@ services:
     networks: [dash-net]
     volumes:
       - dashboard-data:/data/ca:ro          # public CA status (index, logs, expiry report)
+      - audit-state:/data/audit:ro          # X4 issuance-auditor log and alerts
       - pki-public:/data/pki-public:ro      # CA certificates and CRLs (public)
       - approvals:/data/approvals:ro        # requests, signatures, approver PUBLIC keys
       - reports:/data/reports:ro            # signed synthetic reports (names listed)

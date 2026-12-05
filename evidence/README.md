@@ -39,9 +39,12 @@ Label every screenshot and log extract **E-01, E-02, …** (course spec §6) and
 | E-24 | TC-15b | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/APR-release-20261205T095005Z.log` | RP-2 release with two approvals: BR-01 uploads again: 2/2 |
 | E-25 | TC-15c | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/APR-rp3-20261205T095026Z.log` | RP-3 "send the key files": no such operation, alert: 3/3 |
 | E-26 | TC-05 (positive) | 2026-12-05 | script run (Claude Code) during the team's session; student steps per build log | `evidence/raw/APR-positive-20261205T095447Z.log` | BR-92 issued with two approvals; replay refused: 2/2 |
+| E-27 | TC-X4a | 2026-12-05 | script run (Claude Code) | `evidence/raw/X4-rehearsal-20261205T110456Z.log` | X4 auditor rehearsal on a throwaway CA: 15/15 |
+| E-28 | TC-X4b (prepare) | 2026-12-05 | script run (Claude Code) | `evidence/raw/X4-live-prepare-20261205T110607Z.log` | BR-77 rogue CSR prepared; BR-77 did not exist: 1/1 |
+| E-29 | TC-X4b (check) | 2026-12-05 | script run (Claude Code) after a student signed BR-77 with raw `openssl ca` | `evidence/raw/X4-live-check-20261205T111002Z.log` | Live rogue issuance detected by the independent auditor: 4/4 |
 
-**Status of this index (2026-12-05):** E-01…E-26 point to the final passing run of each test. Logs from failed or
+**Status of this index (2026-12-05):** E-01…E-29 point to the final passing run of each test. Logs from failed or
 invalid runs are kept in `evidence/raw/` and explained in `docs/build-log.md`; they are not evidence of
 a pass. The raw logs are still git-ignored: before submission a student reviews each one (synthetic data only, no
 key material) and copies it to `evidence/` under its E-ID. Screenshots and the video segments get the next IDs
-(E-27…).
+(E-30…).
